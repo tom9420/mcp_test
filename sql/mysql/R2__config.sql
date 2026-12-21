@@ -1,0 +1,11 @@
+DROP TABLE IF EXISTS analytics_daily_agg;
+DROP TABLE IF EXISTS analytics_event_dict;
+DROP TABLE IF EXISTS ad_conversion;
+DROP TABLE IF EXISTS ad_placement;
+DROP TABLE IF EXISTS ad_campaign;
+DROP TABLE IF EXISTS risk_blocklist;
+DROP TABLE IF EXISTS risk_rule;
+DROP TABLE IF EXISTS activity_campaign;
+DROP TABLE IF EXISTS game_catalog;
+DROP TABLE IF EXISTS vendor_provider;
+DROP TABLE IF EXISTS shard_route;
