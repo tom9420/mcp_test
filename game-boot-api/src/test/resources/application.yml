@@ -15,3 +15,5 @@ game:
     token-ttl-seconds: 7200
   kyc:
     hard-check-enabled: false
+  wallet:
+    store: memory

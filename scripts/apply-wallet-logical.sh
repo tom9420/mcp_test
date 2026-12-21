@@ -16,4 +16,5 @@ for shard in $(seq "$START" "$END"); do
   mysql_exec "$host" "$port" -e \
     "CREATE DATABASE IF NOT EXISTS \`${db}\` DEFAULT CHARACTER SET utf8mb4;"
   mysql_exec "$host" "$port" "$db" < "$ROOT/sql/mysql/V3__wallet_logical.sql"
+  mysql_exec "$host" "$port" "$db" < "$ROOT/sql/mysql/V4__wallet_preference.sql"
 done

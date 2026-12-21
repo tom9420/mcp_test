@@ -9,7 +9,7 @@
     "approved_tasks": ["B1-T01", "B1-T02", "B1-T10"],
     "time_budget_minutes": 60,
     "started_at": "2026-12-21T09:11:07Z",
-    "elapsed_minutes": 6
+    "elapsed_minutes": 8
   },
   "tasks": [
     {
@@ -79,13 +79,22 @@
         "摘要失败不清零",
         "可用内部开户验收"
       ],
-      "status": "PENDING",
-      "fix_round": 0,
+      "status": "PASSED",
+      "fix_round": 1,
       "last_error_hash": "",
       "checkpoint_commit": "",
       "wip_branch": "wip/b1-t10",
-      "changed_files": 0,
-      "evidence": []
+      "changed_files": 22,
+      "evidence": [
+        "mvn -DskipTests=false test => exit 0",
+        "checkstyle -c config/checkstyle/checkstyle.xml => exit 0",
+        "pmd check -d . -R category/java/bestpractices.xml,category/java/errorprone.xml,category/java/security.xml -f text => exit 0",
+        "gitleaks detect --source . --no-git -v => exit 0",
+        "trivy fs --severity HIGH,CRITICAL --exit-code 1 --skip-db-update . => exit 0",
+        "regression mvn -DskipTests=false test => exit 0; ClientHeaderAndUtcTest and UserAuthApiTest still pass",
+        "acceptance mvn -DskipTests=false -pl game-wallet,game-boot-api -am test => exit 0; WalletApiTest covers zero balances, GC integer / SC two decimals, switch without conversion, summary failure without zeroing",
+        "MySQL V4/R4 smoke on wallet_00 => exit 0"
+      ]
     }
   ],
   "status_enum": ["PENDING", "RUNNING", "PASSED", "BLOCKED", "BLOCKED_BY_DEP"],
