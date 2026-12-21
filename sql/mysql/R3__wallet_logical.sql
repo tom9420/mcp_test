@@ -1,0 +1,11 @@
+DROP TABLE IF EXISTS mq_consume_log;
+DROP TABLE IF EXISTS activity_reward_order;
+DROP TABLE IF EXISTS activity_progress;
+DROP TABLE IF EXISTS game_settle_order;
+DROP TABLE IF EXISTS vendor_tx_order;
+DROP TABLE IF EXISTS vendor_session;
+DROP TABLE IF EXISTS wallet_recon_diff;
+DROP TABLE IF EXISTS wallet_outbox;
+DROP TABLE IF EXISTS wallet_ledger;
+DROP TABLE IF EXISTS wallet_idempotent;
+DROP TABLE IF EXISTS wallet_account;

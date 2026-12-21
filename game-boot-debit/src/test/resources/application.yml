@@ -1,0 +1,9 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+
+# Test profile does not open MySQL pools.
+game:
+  wallet:
+    maximum-pool-size: 48

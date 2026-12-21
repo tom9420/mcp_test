@@ -1,0 +1,26 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: debit-api
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+game:
+  user-db:
+    # jdbc-url / username / password come from GAME_USER_DB_* environment variables.
+    maximum-pool-size: 16
+  wallet:
+    # Hikari maximumPoolSize. First period default is 48 and must stay in 32-64.
+    # After scaling to 16 physical primaries, tune this back to 8-10.
+    maximum-pool-size: 48
+    connection-timeout-ms: 8
+    # primary0/primary1 jdbc-url, username, password come from GAME_WALLET_PRIMARY*_ env vars.

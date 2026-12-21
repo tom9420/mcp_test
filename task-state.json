@@ -1,0 +1,9 @@
+{
+  "task_id": "game-api-arch-100k",
+  "project_mode": "full_project",
+  "unlock_scope": "SCAFFOLD_ONLY",
+  "stage": "scaffold_only",
+  "approved": true,
+  "db_type": "mysql",
+  "business_tasks": []
+}
