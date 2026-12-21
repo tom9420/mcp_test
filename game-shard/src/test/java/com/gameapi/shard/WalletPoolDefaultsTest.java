@@ -8,10 +8,13 @@ import org.junit.jupiter.api.Test;
 class WalletPoolDefaultsTest {
 
     @Test
+    void firstPeriodPoolSizeDefaultsToFortyEight() {
+        assertEquals(48, new WalletDataSourceProperties().getMaximumPoolSize());
+    }
+
+    @Test
     void firstPeriodPoolSizeFallsInConfiguredBand() {
-        WalletDataSourceProperties properties = new WalletDataSourceProperties();
-        int size = properties.getMaximumPoolSize();
-        assertEquals(48, size);
+        int size = new WalletDataSourceProperties().getMaximumPoolSize();
         assertTrue(size >= 32 && size <= 64);
     }
 }

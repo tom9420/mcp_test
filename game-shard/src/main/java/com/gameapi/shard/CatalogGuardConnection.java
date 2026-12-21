@@ -19,6 +19,7 @@ import java.sql.Struct;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.Locale;
 import java.util.concurrent.Executor;
 
 /**
@@ -328,7 +329,7 @@ public final class CatalogGuardConnection implements Connection {
         if (sql == null) {
             return;
         }
-        String normalized = sql.trim().toLowerCase();
+        String normalized = sql.trim().toLowerCase(Locale.ROOT);
         if (normalized.startsWith("use ") || normalized.startsWith("use`")) {
             throw new SQLFeatureNotSupportedException(
                     "USE is forbidden; qualify tables as wallet_xx.table");

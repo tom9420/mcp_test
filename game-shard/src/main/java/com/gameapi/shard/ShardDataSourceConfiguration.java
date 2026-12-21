@@ -17,15 +17,17 @@ import org.springframework.transaction.PlatformTransactionManager;
 @EnableConfigurationProperties({WalletDataSourceProperties.class, UserDataSourceProperties.class})
 public class ShardDataSourceConfiguration {
 
+    private static final String JDBC_URL_PROPERTY = "jdbc-url";
+
     @Bean
-    @ConditionalOnProperty(prefix = "game.user-db", name = "jdbc-url")
+    @ConditionalOnProperty(prefix = "game.user-db", name = JDBC_URL_PROPERTY)
     public DataSource userDataSource(UserDataSourceProperties properties) {
         return hikari("user-db", properties.getJdbcUrl(), properties.getUsername(),
                 properties.getPassword(), properties.getMaximumPoolSize(), 3000L);
     }
 
     @Bean
-    @ConditionalOnProperty(prefix = "game.wallet.primary0", name = "jdbc-url")
+    @ConditionalOnProperty(prefix = "game.wallet.primary0", name = JDBC_URL_PROPERTY)
     public DataSource walletPrimary0(WalletDataSourceProperties properties) {
         WalletDataSourceProperties.Physical physical = properties.getPrimary0();
         DataSource raw = hikari(PhysicalShardMapping.PRIMARY_0, physical.getJdbcUrl(),
@@ -35,7 +37,7 @@ public class ShardDataSourceConfiguration {
     }
 
     @Bean
-    @ConditionalOnProperty(prefix = "game.wallet.primary1", name = "jdbc-url")
+    @ConditionalOnProperty(prefix = "game.wallet.primary1", name = JDBC_URL_PROPERTY)
     public DataSource walletPrimary1(WalletDataSourceProperties properties) {
         WalletDataSourceProperties.Physical physical = properties.getPrimary1();
         DataSource raw = hikari(PhysicalShardMapping.PRIMARY_1, physical.getJdbcUrl(),
@@ -45,7 +47,7 @@ public class ShardDataSourceConfiguration {
     }
 
     @Bean
-    @ConditionalOnProperty(prefix = "game.wallet.primary0", name = "jdbc-url")
+    @ConditionalOnProperty(prefix = "game.wallet.primary0", name = JDBC_URL_PROPERTY)
     public PlatformTransactionManager walletPrimary0Tx(DataSource walletPrimary0) {
         return new DataSourceTransactionManager(walletPrimary0);
     }
