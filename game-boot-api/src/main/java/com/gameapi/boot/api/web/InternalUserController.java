@@ -28,11 +28,8 @@ public class InternalUserController {
 
     @PostMapping("/internal/auth/token")
     public ApiResponse<Map<String, Object>> issue(@RequestBody Map<String, Object> body) {
-        long userId = Long.parseLong(String.valueOf(body.get(ApiFields.USER_ID)));
-        Long ttl = null;
-        if (body.get(ApiFields.TTL_SECONDS) != null) {
-            ttl = Long.parseLong(String.valueOf(body.get(ApiFields.TTL_SECONDS)));
-        }
+        long userId = InternalRequestValues.requireUserId(body.get(ApiFields.USER_ID));
+        Long ttl = InternalRequestValues.optionalTtlSeconds(body.get(ApiFields.TTL_SECONDS));
         return ApiResponse.ok(userAccountService.issueToken(userId, ttl));
     }
 }

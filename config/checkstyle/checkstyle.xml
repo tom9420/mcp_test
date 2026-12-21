@@ -21,8 +21,12 @@
     <module name="EqualsHashCode"/>
     <module name="MagicNumber">
       <property name="ignoreNumbers" value="-1, 0, 1"/>
-      <property name="ignoreAnnotation" value="true"/>
-      <property name="ignoreFieldDeclaration" value="true"/>
+      <property name="ignoreFieldDeclaration" value="false"/>
+      <property name="ignoreAnnotation" value="false"/>
+      <property name="ignoreHashCodeMethod" value="false"/>
+    </module>
+    <module name="IllegalImport">
+      <property name="illegalPkgs" value="org.springframework.jdbc.core"/>
     </module>
     <module name="ConstantName"/>
     <module name="LocalFinalVariableName"/>

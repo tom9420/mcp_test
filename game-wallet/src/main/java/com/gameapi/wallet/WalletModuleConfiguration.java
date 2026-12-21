@@ -18,6 +18,7 @@ public class WalletModuleConfiguration {
 
     private static final String STORE_MEMORY = "memory";
     private static final String STORE_JDBC = "jdbc";
+    private static final String STORE_MYSQL = "mysql";
 
     @Bean
     public KycHardCheck kycHardCheck(
@@ -39,8 +40,8 @@ public class WalletModuleConfiguration {
             }
             return new InMemoryWalletStore();
         }
-        if (!STORE_JDBC.equals(store)) {
-            throw new IllegalStateException("game.wallet.store must be jdbc or memory");
+        if (!STORE_JDBC.equals(store) && !STORE_MYSQL.equals(store)) {
+            throw new IllegalStateException("game.wallet.store must be mysql, jdbc or memory");
         }
         WalletAccountMapper accounts = accountMapper.getIfAvailable();
         WalletPreferenceMapper preferences = preferenceMapper.getIfAvailable();

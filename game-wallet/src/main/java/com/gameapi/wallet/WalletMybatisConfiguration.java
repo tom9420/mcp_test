@@ -4,11 +4,13 @@ import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.DynamicTableNameInnerInterceptor;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import com.gameapi.shard.WalletShardContext;
+import com.gameapi.wallet.entity.WalletAccountEntity;
+import com.gameapi.wallet.entity.WalletPreferenceEntity;
 import javax.sql.DataSource;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -18,12 +20,12 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
  * Table names are rewritten by DynamicTableNameInnerInterceptor; XML must not use ${}.
  */
 @Configuration
-@ConditionalOnBean(name = "walletRoutingDataSource")
+@ConditionalOnProperty(prefix = "game.wallet.primary0", name = "jdbc-url")
 @MapperScan(basePackages = "com.gameapi.wallet.mapper", sqlSessionFactoryRef = "walletSqlSessionFactory")
 public class WalletMybatisConfiguration {
 
-    private static final String TABLE_ACCOUNT = "wallet_account";
-    private static final String TABLE_PREFERENCE = "wallet_preference";
+    private static final String TABLE_ACCOUNT = WalletAccountEntity.TABLE_NAME;
+    private static final String TABLE_PREFERENCE = WalletPreferenceEntity.TABLE_NAME;
 
     @Bean
     public SqlSessionFactory walletSqlSessionFactory(

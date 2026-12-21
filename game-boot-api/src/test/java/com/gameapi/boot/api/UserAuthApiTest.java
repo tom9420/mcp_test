@@ -13,6 +13,7 @@ import com.gameapi.common.ApiCodes;
 import com.gameapi.common.AuthHeaders;
 import com.gameapi.common.ClientHeaders;
 import com.gameapi.common.HttpStatuses;
+import com.gameapi.user.AccessTokenService;
 import com.gameapi.user.PasswordHasher;
 import com.gameapi.user.UserAccountService;
 import com.jayway.jsonpath.JsonPath;
@@ -43,6 +44,9 @@ class UserAuthApiTest {
     @Autowired
     private PasswordHasher passwordHasher;
 
+    @Autowired
+    private AccessTokenService accessTokenService;
+
     @Test
     void createUserIssueAndValidateToken() throws Exception {
         long userId = createUser("seed-user-1", PASSWORD);
@@ -59,7 +63,7 @@ class UserAuthApiTest {
     @Test
     void expiredTokenCannotAccessLoginApi() throws Exception {
         long userId = createUser("seed-user-2", PASSWORD);
-        String token = issueToken(userId, EXPIRED_TTL_SECONDS);
+        String token = accessTokenService.issue(userId, EXPIRED_TTL_SECONDS);
         MvcResult result = mockMvc.perform(client(get("/api/auth/session"))
                         .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token))
                 .andExpect(status().isUnauthorized())

@@ -1,0 +1,90 @@
+package com.gameapi.boot.api;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.gameapi.common.ApiCodes;
+import com.gameapi.common.AuthHeaders;
+import com.gameapi.common.HttpStatuses;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class ApiErrorMappingTest {
+
+    private static final String INTERNAL_TOKEN = "test-internal-token";
+    private static final String INTERNAL_USERS = "/internal/users";
+    private static final String INTERNAL_TOKEN_PATH = "/internal/auth/token";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void illegalJsonReturnsBadRequest() throws Exception {
+        MvcResult result = mockMvc.perform(internal(post(INTERNAL_USERS))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{loginName:"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.BAD_REQUEST))
+                .andReturn();
+        assertEquals(HttpStatuses.BAD_REQUEST, result.getResponse().getStatus());
+    }
+
+    @Test
+    void nonNumericUserIdReturnsBadRequest() throws Exception {
+        MvcResult result = mockMvc.perform(internal(post(INTERNAL_TOKEN_PATH))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":\"abc\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.BAD_REQUEST))
+                .andReturn();
+        assertEquals(HttpStatuses.BAD_REQUEST, result.getResponse().getStatus());
+    }
+
+    @Test
+    void duplicateLoginNameReturnsConflict() throws Exception {
+        String loginName = "duplicate-login-user";
+        mockMvc.perform(internal(post(INTERNAL_USERS))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loginName\":\"" + loginName + "\"}"))
+                .andExpect(status().isOk());
+        MvcResult conflict = mockMvc.perform(internal(post(INTERNAL_USERS))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loginName\":\"" + loginName + "\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(ApiCodes.CONFLICT))
+                .andReturn();
+        assertEquals(HttpStatuses.CONFLICT, conflict.getResponse().getStatus());
+    }
+
+    @Test
+    void nonPositiveTtlReturnsBadRequest() throws Exception {
+        MvcResult created = mockMvc.perform(internal(post(INTERNAL_USERS))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loginName\":\"ttl-check-user\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String body = created.getResponse().getContentAsString();
+        String userId = body.replaceAll(".*\"userId\":(\\d+).*", "$1");
+        MvcResult result = mockMvc.perform(internal(post(INTERNAL_TOKEN_PATH))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":" + userId + ",\"ttlSeconds\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.BAD_REQUEST))
+                .andReturn();
+        assertEquals(HttpStatuses.BAD_REQUEST, result.getResponse().getStatus());
+    }
+
+    private static MockHttpServletRequestBuilder internal(MockHttpServletRequestBuilder builder) {
+        return builder.header(AuthHeaders.INTERNAL_TOKEN, INTERNAL_TOKEN);
+    }
+}

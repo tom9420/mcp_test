@@ -22,7 +22,7 @@ game:
     allow-memory-store: false
   user:
     store: jdbc
-    id-worker-id: ${GAME_USER_ID_WORKER_ID:1}
+    id-worker-id: ${GAME_USER_ID_WORKER_ID}
   auth:
     token-secret: ${GAME_AUTH_TOKEN_SECRET:}
     token-ttl-seconds: 7200

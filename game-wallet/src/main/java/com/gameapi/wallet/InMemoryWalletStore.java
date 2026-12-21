@@ -1,5 +1,6 @@
 package com.gameapi.wallet;
 
+import com.gameapi.common.ApiMessages;
 import com.gameapi.common.WalletCurrencies;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,7 +30,7 @@ public final class InMemoryWalletStore implements WalletStore {
         }
         WalletSnapshot snapshot = wallets.get(userId);
         if (snapshot == null) {
-            throw new IllegalStateException("wallet account not found");
+            throw new IllegalStateException(ApiMessages.WALLET_ACCOUNT_NOT_FOUND);
         }
         return snapshot;
     }

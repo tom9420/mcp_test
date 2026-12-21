@@ -12,8 +12,11 @@ import lombok.Setter;
  */
 @Getter
 @Setter
-@TableName("wallet_preference")
+@TableName(WalletPreferenceEntity.TABLE_NAME)
 public class WalletPreferenceEntity {
+
+    public static final String TABLE_NAME = "wallet_preference";
+
 
     @TableId(value = "user_id", type = IdType.INPUT)
     private Long userId;

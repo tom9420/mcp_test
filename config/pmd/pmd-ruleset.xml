@@ -3,7 +3,7 @@
          xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
-  <description>Custom PMD ruleset for game-api. Not the stock quickstart ruleset.</description>
+  <description>Custom PMD ruleset for game-api. Not the stock quickstart ruleset. batch2 keeps every previous rule and adds the performance category.</description>
   <rule ref="category/java/bestpractices.xml">
     <exclude name="UnitTestContainsTooManyAsserts"/>
     <exclude name="UnitTestAssertionsShouldIncludeMessage"/>
@@ -31,4 +31,8 @@
     <exclude name="UnnecessaryFullyQualifiedName"/>
     <exclude name="UseExplicitTypes"/>
   </rule>
+  <!-- UseEqualsToCompareStrings stays on via category/java/errorprone.xml.
+       Maven PMD 7.7 has no UnnecessaryWarningSuppression rule; unused suppressions
+       are fail-closed by scripts/check-java-redlines.sh. -->
+  <rule ref="category/java/performance.xml"/>
 </ruleset>

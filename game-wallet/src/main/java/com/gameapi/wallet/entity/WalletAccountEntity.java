@@ -10,8 +10,11 @@ import lombok.Setter;
  */
 @Getter
 @Setter
-@TableName("wallet_account")
+@TableName(WalletAccountEntity.TABLE_NAME)
 public class WalletAccountEntity {
+
+    public static final String TABLE_NAME = "wallet_account";
+
 
     private Long userId;
     private String currency;

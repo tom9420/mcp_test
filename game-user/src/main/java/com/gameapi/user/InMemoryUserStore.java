@@ -1,6 +1,10 @@
 package com.gameapi.user;
 
 import com.gameapi.common.AccountStatuses;
+import com.gameapi.common.ApiCodes;
+import com.gameapi.common.ApiException;
+import com.gameapi.common.ApiMessages;
+import com.gameapi.common.HttpStatuses;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -22,7 +26,7 @@ public final class InMemoryUserStore implements UserStore {
     public UserRecord create(String loginName, String passwordHash) {
         Long existing = loginIndex.putIfAbsent(loginName, -1L);
         if (existing != null) {
-            throw new IllegalStateException("login name already exists");
+            throw new ApiException(ApiCodes.CONFLICT, ApiMessages.LOGIN_NAME_EXISTS, HttpStatuses.CONFLICT);
         }
         long userId = ids.incrementAndGet();
         UserRecord record = new UserRecord(userId, loginName, AccountStatuses.NORMAL);

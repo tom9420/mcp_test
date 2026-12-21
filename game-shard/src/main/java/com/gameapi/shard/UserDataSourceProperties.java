@@ -9,8 +9,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @Getter
 @Setter
-@ConfigurationProperties(prefix = "game.user-db")
+@ConfigurationProperties(prefix = UserDataSourceProperties.PREFIX)
 public class UserDataSourceProperties {
+
+    public static final String PREFIX = "game.user-db";
 
     private static final int DEFAULT_POOL_SIZE = 16;
     private static final long DEFAULT_CONNECTION_TIMEOUT_MS = 8000L;

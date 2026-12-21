@@ -22,9 +22,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ShardDataSourceConfiguration {
 
     private static final String JDBC_URL_PROPERTY = "jdbc-url";
-    private static final String USER_DB_PREFIX = "game.user-db";
+    private static final String USER_DB_PREFIX = UserDataSourceProperties.PREFIX;
     private static final String WALLET_PRIMARY0_PREFIX = "game.wallet.primary0";
     private static final String WALLET_PRIMARY1_PREFIX = "game.wallet.primary1";
+    private static final String WALLET_PRIMARY0_BEAN = "walletPrimary0";
+    private static final String WALLET_PRIMARY1_BEAN = "walletPrimary1";
 
     @Bean
     @ConditionalOnProperty(prefix = USER_DB_PREFIX, name = JDBC_URL_PROPERTY)
@@ -68,21 +70,23 @@ public class ShardDataSourceConfiguration {
 
     @Bean
     @ConditionalOnProperty(prefix = WALLET_PRIMARY0_PREFIX, name = JDBC_URL_PROPERTY)
-    public PlatformTransactionManager walletPrimary0Tx(@Qualifier("walletPrimary0") DataSource walletPrimary0) {
+    public PlatformTransactionManager walletPrimary0Tx(
+            @Qualifier(WALLET_PRIMARY0_BEAN) DataSource walletPrimary0) {
         return new DataSourceTransactionManager(walletPrimary0);
     }
 
     @Bean
     @ConditionalOnProperty(prefix = WALLET_PRIMARY1_PREFIX, name = JDBC_URL_PROPERTY)
-    public PlatformTransactionManager walletPrimary1Tx(@Qualifier("walletPrimary1") DataSource walletPrimary1) {
+    public PlatformTransactionManager walletPrimary1Tx(
+            @Qualifier(WALLET_PRIMARY1_BEAN) DataSource walletPrimary1) {
         return new DataSourceTransactionManager(walletPrimary1);
     }
 
     @Bean
     @ConditionalOnProperty(prefix = WALLET_PRIMARY0_PREFIX, name = JDBC_URL_PROPERTY)
     public DataSource walletRoutingDataSource(
-            @Qualifier("walletPrimary0") DataSource walletPrimary0,
-            @Qualifier("walletPrimary1") DataSource walletPrimary1) {
+            @Qualifier(WALLET_PRIMARY0_BEAN) DataSource walletPrimary0,
+            @Qualifier(WALLET_PRIMARY1_BEAN) DataSource walletPrimary1) {
         WalletRoutingDataSource routing = new WalletRoutingDataSource();
         Map<Object, Object> targets = new HashMap<>();
         targets.put(PhysicalShardMapping.PRIMARY_0, walletPrimary0);
@@ -110,8 +114,7 @@ public class ShardDataSourceConfiguration {
         config.setMaximumPoolSize(maximumPoolSize);
         config.setConnectionTimeout(connectionTimeoutMs);
         config.setAutoCommit(true);
-        // Allow the scaffold to boot before MySQL is provisioned.
-        config.setInitializationFailTimeout(-1);
+        config.setInitializationFailTimeout(connectionTimeoutMs);
         return new HikariDataSource(config);
     }
 }

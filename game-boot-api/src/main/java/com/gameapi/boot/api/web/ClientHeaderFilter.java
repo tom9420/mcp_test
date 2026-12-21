@@ -3,6 +3,8 @@ package com.gameapi.boot.api.web;
 import com.gameapi.common.ApiCodes;
 import com.gameapi.common.ApiResponse;
 import com.gameapi.common.ClientHeaders;
+import com.gameapi.common.HttpStatuses;
+import com.gameapi.common.RequestPaths;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,8 +22,15 @@ import tools.jackson.databind.json.JsonMapper;
  * Rejects C-end {@code /api/**} calls that omit required client headers.
  */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE + 10)
+@Order(Ordered.HIGHEST_PRECEDENCE + ClientHeaderFilter.ORDER_OFFSET)
 public class ClientHeaderFilter extends OncePerRequestFilter {
+
+    static final int ORDER_OFFSET = 10;
+
+    private static final String MISSING_HEADER_MESSAGE =
+            "X-Client-Platform, X-App-Version and X-Device-Id are required";
+    private static final String INVALID_PLATFORM_MESSAGE =
+            "X-Client-Platform must be h5, android or ios";
 
     private final JsonMapper jsonMapper;
 
@@ -31,8 +40,8 @@ public class ClientHeaderFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        return path == null || !path.startsWith("/api/");
+        String path = RequestPaths.normalize(request.getRequestURI());
+        return !RequestPaths.matchesPrefix(path, RequestPaths.API_PREFIX);
     }
 
     @Override
@@ -42,13 +51,11 @@ public class ClientHeaderFilter extends OncePerRequestFilter {
         String appVersion = request.getHeader(ClientHeaders.APP_VERSION);
         String deviceId = request.getHeader(ClientHeaders.DEVICE_ID);
         if (isBlank(platform) || isBlank(appVersion) || isBlank(deviceId)) {
-            write(response, HttpServletResponse.SC_BAD_REQUEST, ApiCodes.MISSING_CLIENT_HEADER,
-                    "X-Client-Platform, X-App-Version and X-Device-Id are required");
+            write(response, HttpStatuses.BAD_REQUEST, ApiCodes.MISSING_CLIENT_HEADER, MISSING_HEADER_MESSAGE);
             return;
         }
         if (!ClientHeaders.isAllowedPlatform(platform)) {
-            write(response, HttpServletResponse.SC_BAD_REQUEST, ApiCodes.INVALID_PLATFORM,
-                    "X-Client-Platform must be h5, android or ios");
+            write(response, HttpStatuses.BAD_REQUEST, ApiCodes.INVALID_PLATFORM, INVALID_PLATFORM_MESSAGE);
             return;
         }
         filterChain.doFilter(request, response);
@@ -63,6 +70,6 @@ public class ClientHeaderFilter extends OncePerRequestFilter {
     }
 
     private static boolean isBlank(String value) {
-        return value == null || value.trim().isEmpty();
+        return value == null || value.isBlank();
     }
 }

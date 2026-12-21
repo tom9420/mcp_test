@@ -19,6 +19,7 @@ public class UserModuleConfiguration {
 
     private static final String STORE_MEMORY = "memory";
     private static final String STORE_JDBC = "jdbc";
+    private static final String STORE_MYSQL = "mysql";
 
     @Bean
     public PasswordHasher passwordHasher() {
@@ -37,8 +38,8 @@ public class UserModuleConfiguration {
 
     @Bean
     public SnowflakeIdGenerator snowflakeIdGenerator(
-            @Value("${game.user.id-worker-id:1}") long workerId) {
-        return new SnowflakeIdGenerator(workerId);
+            @Value("${game.user.id-worker-id}") String workerId) {
+        return new SnowflakeIdGenerator(parseWorkerId(workerId));
     }
 
     @Bean
@@ -56,8 +57,8 @@ public class UserModuleConfiguration {
             }
             return new InMemoryUserStore();
         }
-        if (!STORE_JDBC.equals(store)) {
-            throw new IllegalStateException("game.user.store must be jdbc or memory");
+        if (!isMysqlStore(store)) {
+            throw new IllegalStateException("game.user.store must be mysql, jdbc or memory");
         }
         UserAccountMapper accounts = accountMapper.getIfAvailable();
         UserProfileMapper profiles = profileMapper.getIfAvailable();
@@ -74,5 +75,20 @@ public class UserModuleConfiguration {
     public UserAccountService userAccountService(UserStore userStore, PasswordHasher passwordHasher,
             AccessTokenService accessTokenService) {
         return new UserAccountService(userStore, passwordHasher, accessTokenService);
+    }
+
+    private static boolean isMysqlStore(String store) {
+        return STORE_JDBC.equals(store) || STORE_MYSQL.equals(store);
+    }
+
+    private static long parseWorkerId(String workerId) {
+        if (workerId == null || workerId.isBlank()) {
+            throw new IllegalStateException("game.user.id-worker-id is required");
+        }
+        try {
+            return Long.parseLong(workerId.trim());
+        } catch (NumberFormatException ex) {
+            throw new IllegalStateException("game.user.id-worker-id must be an integer", ex);
+        }
     }
 }

@@ -5,6 +5,8 @@ package com.gameapi.shard;
  */
 public final class WalletShardContext {
 
+    public static final String USER_ID_REQUIRED = "wallet shard userId is required";
+
     private static final ThreadLocal<Long> USER_ID = new ThreadLocal<>();
 
     private WalletShardContext() {
@@ -21,7 +23,7 @@ public final class WalletShardContext {
     public static String logicalDb() {
         Long userId = USER_ID.get();
         if (userId == null) {
-            throw new IllegalStateException("wallet shard userId is required");
+            throw new IllegalStateException(USER_ID_REQUIRED);
         }
         return LogicalShard.databaseName(userId);
     }

@@ -3,6 +3,7 @@ package com.gameapi.user;
 import com.gameapi.common.ApiCodes;
 import com.gameapi.common.ApiException;
 import com.gameapi.common.ApiFields;
+import com.gameapi.common.ApiMessages;
 import com.gameapi.common.HttpStatuses;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -25,7 +26,7 @@ public class UserAccountService {
 
     public Map<String, Object> createInternal(String loginName, String password) {
         if (loginName == null || loginName.isBlank()) {
-            throw new ApiException(ApiCodes.BAD_REQUEST, "loginName is required", HttpStatuses.BAD_REQUEST);
+            throw new ApiException(ApiCodes.BAD_REQUEST, ApiMessages.LOGIN_NAME_REQUIRED, HttpStatuses.BAD_REQUEST);
         }
         String hash = null;
         if (password != null && !password.isBlank()) {
@@ -41,7 +42,7 @@ public class UserAccountService {
 
     public Map<String, Object> issueToken(long userId, Long ttlSeconds) {
         userStore.findById(userId).orElseThrow(
-                () -> new ApiException(ApiCodes.BAD_REQUEST, "user not found", HttpStatuses.BAD_REQUEST));
+                () -> new ApiException(ApiCodes.BAD_REQUEST, ApiMessages.USER_NOT_FOUND, HttpStatuses.BAD_REQUEST));
         String token = ttlSeconds == null
                 ? accessTokenService.issue(userId)
                 : accessTokenService.issue(userId, ttlSeconds);
@@ -54,7 +55,7 @@ public class UserAccountService {
     public long validateToken(String token) {
         long userId = accessTokenService.validate(token);
         userStore.findById(userId).orElseThrow(
-                () -> new ApiException(ApiCodes.UNAUTHORIZED, "user not found", HttpStatuses.UNAUTHORIZED));
+                () -> new ApiException(ApiCodes.UNAUTHORIZED, ApiMessages.USER_NOT_FOUND, HttpStatuses.UNAUTHORIZED));
         return userId;
     }
 

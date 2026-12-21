@@ -1,6 +1,7 @@
 package com.gameapi.wallet;
 
 import com.gameapi.common.AccountStatuses;
+import com.gameapi.common.ApiMessages;
 import com.gameapi.common.WalletCurrencies;
 import com.gameapi.common.UtcTimes;
 import com.gameapi.shard.WalletShardContext;
@@ -60,7 +61,7 @@ public final class PlusWalletStore implements WalletStore {
     private WalletSnapshot loadInContext(long userId) {
         WalletSummaryRow row = summaryMapper.loadSummary(userId, WalletCurrencies.GC, WalletCurrencies.SC);
         if (row == null || row.getGcAvailable() == null) {
-            throw new IllegalStateException("wallet account not found");
+            throw new IllegalStateException(ApiMessages.WALLET_ACCOUNT_NOT_FOUND);
         }
         long sc = row.getScAvailable() == null ? 0L : row.getScAvailable();
         long locked = row.getLockedSc() == null ? 0L : row.getLockedSc();

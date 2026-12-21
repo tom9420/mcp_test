@@ -11,7 +11,7 @@ public class WalletRoutingDataSource extends AbstractRoutingDataSource {
     protected Object determineCurrentLookupKey() {
         Long userId = WalletShardContext.userId();
         if (userId == null) {
-            throw new IllegalStateException("wallet shard userId is required");
+            throw new IllegalStateException(WalletShardContext.USER_ID_REQUIRED);
         }
         return PhysicalShardMapping.primaryId(userId);
     }
