@@ -3,20 +3,31 @@ package com.gameapi.common;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 
-/**
- * Normalizes raw request URIs before auth or header filters match a prefix.
- */
+/** 在鉴权或请求头过滤器匹配前缀前，规范化原始请求 URI。 */
 public final class RequestPaths {
 
+    /** 内部接口前缀。 */
     public static final String INTERNAL_PREFIX = "/internal";
+
+    /** C 端接口前缀。 */
     public static final String API_PREFIX = "/api";
 
+    /** MATRIX_SEPARATOR。 */
     private static final char MATRIX_SEPARATOR = ';';
+
+    /** PATH_SEPARATOR。 */
     private static final char PATH_SEPARATOR = '/';
 
     private RequestPaths() {
+        // 禁止实例化。
     }
 
+    /**
+     * 解码、去掉矩阵参数并折叠重复斜杠。
+     *
+     * @param rawUri 原始 URI
+     * @return 规范化路径
+     */
     public static String normalize(String rawUri) {
         if (rawUri == null || rawUri.isEmpty()) {
             return "";
@@ -26,6 +37,13 @@ public final class RequestPaths {
         return collapseSlashes(withoutMatrix);
     }
 
+    /**
+     * 判断规范化路径是否匹配前缀。
+     *
+     * @param normalizedPath 规范化路径
+     * @param prefix 前缀
+     * @return 匹配时返回 true
+     */
     public static boolean matchesPrefix(String normalizedPath, String prefix) {
         if (normalizedPath == null || prefix == null || prefix.isEmpty()) {
             return false;

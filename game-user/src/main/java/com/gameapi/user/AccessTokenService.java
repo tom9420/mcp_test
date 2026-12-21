@@ -2,7 +2,7 @@ package com.gameapi.user;
 
 import com.gameapi.common.ApiCodes;
 import com.gameapi.common.ApiException;
-import com.gameapi.common.HttpStatuses;
+import com.gameapi.common.ApiMessages;
 import com.gameapi.common.UtcTimes;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -11,19 +11,29 @@ import java.time.Instant;
 import java.util.Base64;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.springframework.http.HttpStatus;
 
-/**
- * HMAC access tokens. Payload is userId.expiryEpochMilli.
- */
+/** HMAC 访问 Token。载荷为 userId.expiryEpochMilli。 */
 public final class AccessTokenService {
 
+    /** HMAC_ALG。 */
     private static final String HMAC_ALG = "HmacSHA256";
-    private static final String INVALID_TOKEN = "invalid token";
+
+    /** TOKEN_PARTS。 */
     private static final int TOKEN_PARTS = 2;
 
+    /** HMAC 密钥。 */
     private final byte[] secret;
+
+    /** 默认有效秒数。 */
     private final long defaultTtlSeconds;
 
+    /**
+     * 构造 Token 服务。
+     *
+     * @param secret HMAC 密钥
+     * @param defaultTtlSeconds 默认有效秒数
+     */
     public AccessTokenService(String secret, long defaultTtlSeconds) {
         if (secret == null || secret.isBlank()) {
             throw new IllegalArgumentException("token secret is required");
@@ -32,15 +42,35 @@ public final class AccessTokenService {
         this.defaultTtlSeconds = defaultTtlSeconds;
     }
 
+    /**
+     * 使用默认有效期签发 Token。
+     *
+     * @param userId 用户 ID
+     * @return Token
+     */
     public String issue(long userId) {
         return issue(userId, defaultTtlSeconds);
     }
 
+    /**
+     * 按指定有效期签发 Token。
+     *
+     * @param userId 用户 ID
+     * @param ttlSeconds 有效秒数
+     * @return Token
+     */
     public String issue(long userId, long ttlSeconds) {
         Instant expiresAt = UtcTimes.now().plusSeconds(ttlSeconds);
         return issueUntil(userId, expiresAt);
     }
 
+    /**
+     * 签发截止到指定时刻的 Token。
+     *
+     * @param userId 用户 ID
+     * @param expiresAt 过期时刻
+     * @return Token
+     */
     public String issueUntil(long userId, Instant expiresAt) {
         String payload = userId + "." + expiresAt.toEpochMilli();
         String body = base64(payload.getBytes(StandardCharsets.UTF_8));
@@ -48,38 +78,63 @@ public final class AccessTokenService {
         return body + "." + signature;
     }
 
+    /**
+     * 校验 Token 并返回用户 ID。
+     *
+     * @param token 访问 Token
+     * @return 用户 ID
+     */
     public long validate(String token) {
-        if (token == null || token.isBlank()) {
-            throw new ApiException(ApiCodes.UNAUTHORIZED, "missing token", HttpStatuses.UNAUTHORIZED);
+        requirePresent(token);
+        String[] parts = splitToken(token);
+        byte[] expected = hmac(parts[0]);
+        byte[] actual = decodeSignature(parts[1]);
+        if (!MessageDigest.isEqual(expected, actual)) {
+            throw unauthorized(ApiMessages.INVALID_TOKEN.text());
         }
+        return parsePayload(parts[0]);
+    }
+
+    private static void requirePresent(String token) {
+        if (token == null || token.isBlank()) {
+            throw unauthorized(ApiMessages.MISSING_TOKEN.text());
+        }
+    }
+
+    private static String[] splitToken(String token) {
         String[] parts = token.split("\\.");
         if (parts.length != TOKEN_PARTS) {
-            throw new ApiException(ApiCodes.UNAUTHORIZED, INVALID_TOKEN, HttpStatuses.UNAUTHORIZED);
+            throw unauthorized(ApiMessages.INVALID_TOKEN.text());
         }
-        byte[] expected = hmac(parts[0]);
-        byte[] actual;
+        return parts;
+    }
+
+    private static byte[] decodeSignature(String signature) {
         try {
-            actual = Base64.getUrlDecoder().decode(parts[1]);
+            return Base64.getUrlDecoder().decode(signature);
         } catch (IllegalArgumentException ex) {
-            ApiException invalid = new ApiException(
-                    ApiCodes.UNAUTHORIZED, INVALID_TOKEN, HttpStatuses.UNAUTHORIZED);
+            ApiException invalid = unauthorized(ApiMessages.INVALID_TOKEN.text());
             invalid.initCause(ex);
             throw invalid;
         }
-        if (!MessageDigest.isEqual(expected, actual)) {
-            throw new ApiException(ApiCodes.UNAUTHORIZED, INVALID_TOKEN, HttpStatuses.UNAUTHORIZED);
-        }
-        String payload = new String(Base64.getUrlDecoder().decode(parts[0]), StandardCharsets.UTF_8);
+    }
+
+    private long parsePayload(String body) {
+        String payload = new String(Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8);
         String[] fields = payload.split("\\.");
         if (fields.length != TOKEN_PARTS) {
-            throw new ApiException(ApiCodes.UNAUTHORIZED, INVALID_TOKEN, HttpStatuses.UNAUTHORIZED);
+            throw unauthorized(ApiMessages.INVALID_TOKEN.text());
         }
         long userId = Long.parseLong(fields[0]);
         long expiresAt = Long.parseLong(fields[1]);
         if (UtcTimes.now().toEpochMilli() >= expiresAt) {
-            throw new ApiException(ApiCodes.TOKEN_EXPIRED, "token expired", HttpStatuses.UNAUTHORIZED);
+            throw new ApiException(ApiCodes.TOKEN_EXPIRED, ApiMessages.TOKEN_EXPIRED.text(), HttpStatus.UNAUTHORIZED);
         }
         return userId;
+    }
+
+    private static ApiException unauthorized(String message) {
+        return new ApiException(ApiCodes.UNAUTHORIZED, message, HttpStatus.UNAUTHORIZED);
     }
 
     private byte[] hmac(String body) {

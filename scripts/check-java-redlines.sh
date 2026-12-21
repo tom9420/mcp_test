@@ -132,6 +132,56 @@ while IFS= read -r file; do
   fi
 done < <(scan_java_all)
 
+python3 - "$ROOT" <<'PY'
+import os, re, sys
+
+root = sys.argv[1]
+fail = False
+METHOD = re.compile(
+    r"(public|protected)\s+(static\s+)?(?:final\s+)?(?:<[^>]+>\s+)?"
+    r"([\w.<>,?\[\]]+)\s+(\w+)\s*\(([^)]*)\)"
+)
+
+def strip_comments(text):
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        if text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        if text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+            continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+for dirpath, _, filenames in os.walk(root):
+    norm = dirpath.replace("\\", "/")
+    if "/src/main/java/" not in norm or "/target/" in norm:
+        continue
+    for name in filenames:
+        if not (name.endswith("Controller.java") or name.endswith("Service.java")):
+            continue
+        path = os.path.join(dirpath, name)
+        text = re.sub(r"\s+", " ", strip_comments(open(path, encoding="utf-8").read()))
+        for match in METHOD.finditer(text):
+            ret = match.group(3)
+            params = match.group(5)
+            method = match.group(4)
+            if "Map<" in ret or "Map<" in params or re.search(r"\bMap\b", ret) or re.search(r"\bMap\b", params):
+                print(f"REDLINE: Controller/Service Map in/out param in {path}#{method}")
+                fail = True
+sys.exit(1 if fail else 0)
+PY
+map_status=$?
+if [[ "$map_status" -ne 0 ]]; then
+  fail=1
+fi
+
 python3 - "$ROOT" "$ALLOWLIST" <<'PY'
 import os, re, sys
 

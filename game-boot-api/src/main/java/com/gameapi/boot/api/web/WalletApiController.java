@@ -1,57 +1,54 @@
 package com.gameapi.boot.api.web;
 
-import com.gameapi.common.ApiCodes;
-import com.gameapi.common.ApiException;
-import com.gameapi.common.ApiFields;
-import com.gameapi.common.ApiMessages;
 import com.gameapi.common.ApiResponse;
-import com.gameapi.common.AuthHeaders;
-import com.gameapi.common.HttpStatuses;
-import com.gameapi.user.UserAccountService;
 import com.gameapi.wallet.WalletService;
-import jakarta.servlet.http.HttpServletRequest;
-import java.util.Map;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Wallet summary, currency switch, and internal open-account.
- */
+/** 钱包摘要、币种切换与内部开户。 */
 @RestController
+@RequiredArgsConstructor
 public class WalletApiController {
 
+    /** 钱包服务。 */
     private final WalletService walletService;
-    private final UserAccountService userAccountService;
 
-    public WalletApiController(WalletService walletService, UserAccountService userAccountService) {
-        this.walletService = walletService;
-        this.userAccountService = userAccountService;
-    }
-
+    /**
+     * 内部开通钱包。
+     *
+     * @param request 开户请求
+     * @return 钱包摘要
+     */
     @PostMapping("/internal/wallet/open")
-    public ApiResponse<Map<String, Object>> open(@RequestBody Map<String, Object> body) {
-        long userId = InternalRequestValues.requireUserId(body.get(ApiFields.USER_ID));
-        return ApiResponse.ok(walletService.openInternal(userId));
+    public ApiResponse<WalletSummaryVO> open(@Valid @RequestBody OpenWalletRequest request) {
+        return ApiResponse.ok(WalletSummaryVO.from(walletService.openInternal(request.getUserId())));
     }
 
+    /**
+     * 查询当前用户钱包摘要。
+     *
+     * @param userId 当前用户 ID
+     * @return 钱包摘要
+     */
     @GetMapping("/api/wallet/summary")
-    public ApiResponse<Map<String, Object>> summary(HttpServletRequest request) {
-        return ApiResponse.ok(walletService.summary(requireUser(request)));
+    public ApiResponse<WalletSummaryVO> summary(@CurrentUserId long userId) {
+        return ApiResponse.ok(WalletSummaryVO.from(walletService.summary(userId)));
     }
 
+    /**
+     * 切换当前用户展示币种。
+     *
+     * @param userId 当前用户 ID
+     * @param request 切币种请求
+     * @return 钱包摘要
+     */
     @PostMapping("/api/wallet/switch-currency")
-    public ApiResponse<Map<String, Object>> switchCurrency(
-            HttpServletRequest request, @RequestBody Map<String, String> body) {
-        return ApiResponse.ok(walletService.switchCurrency(requireUser(request), body.get(ApiFields.CURRENCY)));
-    }
-
-    private long requireUser(HttpServletRequest request) {
-        String header = request.getHeader(AuthHeaders.AUTHORIZATION);
-        if (header == null || !header.startsWith(AuthHeaders.BEARER_PREFIX)) {
-            throw new ApiException(ApiCodes.UNAUTHORIZED, ApiMessages.MISSING_TOKEN, HttpStatuses.UNAUTHORIZED);
-        }
-        return userAccountService.validateToken(header.substring(AuthHeaders.BEARER_PREFIX.length()).trim());
+    public ApiResponse<WalletSummaryVO> switchCurrency(
+            @CurrentUserId long userId, @Valid @RequestBody SwitchCurrencyRequest request) {
+        return ApiResponse.ok(WalletSummaryVO.from(walletService.switchCurrency(userId, request.getCurrency())));
     }
 }

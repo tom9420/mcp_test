@@ -1,2 +1,2 @@
-/** Scaffold placeholder for game-vendor. No business API in SCAFFOLD_ONLY. */
+/** 厂商模块包。当前仅保留 Maven 模块骨架。 */
 package com.gameapi.vendor;

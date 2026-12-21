@@ -7,24 +7,31 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.gameapi.common.ApiCodes;
 import com.gameapi.common.AuthHeaders;
-import com.gameapi.common.HttpStatuses;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+/** 4xx 错误映射验收。 */
 @SpringBootTest
 @AutoConfigureMockMvc
 class ApiErrorMappingTest {
 
+    /** INTERNAL_TOKEN。 */
     private static final String INTERNAL_TOKEN = "test-internal-token";
+
+    /** INTERNAL_USERS。 */
     private static final String INTERNAL_USERS = "/internal/users";
+
+    /** INTERNAL_TOKEN_PATH。 */
     private static final String INTERNAL_TOKEN_PATH = "/internal/auth/token";
 
+    /** mockMvc。 */
     @Autowired
     private MockMvc mockMvc;
 
@@ -34,9 +41,9 @@ class ApiErrorMappingTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{loginName:"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.BAD_REQUEST))
+                .andExpect(jsonPath("$.code").value(ApiCodes.BAD_REQUEST.name()))
                 .andReturn();
-        assertEquals(HttpStatuses.BAD_REQUEST, result.getResponse().getStatus());
+        assertEquals(HttpStatus.BAD_REQUEST.value(), result.getResponse().getStatus());
     }
 
     @Test
@@ -45,9 +52,9 @@ class ApiErrorMappingTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\":\"abc\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.BAD_REQUEST))
+                .andExpect(jsonPath("$.code").value(ApiCodes.BAD_REQUEST.name()))
                 .andReturn();
-        assertEquals(HttpStatuses.BAD_REQUEST, result.getResponse().getStatus());
+        assertEquals(HttpStatus.BAD_REQUEST.value(), result.getResponse().getStatus());
     }
 
     @Test
@@ -61,9 +68,9 @@ class ApiErrorMappingTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"loginName\":\"" + loginName + "\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(ApiCodes.CONFLICT))
+                .andExpect(jsonPath("$.code").value(ApiCodes.CONFLICT.name()))
                 .andReturn();
-        assertEquals(HttpStatuses.CONFLICT, conflict.getResponse().getStatus());
+        assertEquals(HttpStatus.CONFLICT.value(), conflict.getResponse().getStatus());
     }
 
     @Test
@@ -79,9 +86,9 @@ class ApiErrorMappingTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\":" + userId + ",\"ttlSeconds\":0}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.BAD_REQUEST))
+                .andExpect(jsonPath("$.code").value(ApiCodes.BAD_REQUEST.name()))
                 .andReturn();
-        assertEquals(HttpStatuses.BAD_REQUEST, result.getResponse().getStatus());
+        assertEquals(HttpStatus.BAD_REQUEST.value(), result.getResponse().getStatus());
     }
 
     private static MockHttpServletRequestBuilder internal(MockHttpServletRequestBuilder builder) {

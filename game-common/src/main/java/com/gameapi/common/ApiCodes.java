@@ -1,20 +1,23 @@
 package com.gameapi.common;
 
-/**
- * Stable API result codes.
- */
-public final class ApiCodes {
-
-    public static final String OK = "OK";
-    public static final String MISSING_CLIENT_HEADER = "MISSING_CLIENT_HEADER";
-    public static final String INVALID_PLATFORM = "INVALID_PLATFORM";
-    public static final String UNAUTHORIZED = "UNAUTHORIZED";
-    public static final String TOKEN_EXPIRED = "TOKEN_EXPIRED";
-    public static final String BAD_REQUEST = "BAD_REQUEST";
-    public static final String CONFLICT = "CONFLICT";
-    public static final String WALLET_SUMMARY_FAILED = "WALLET_SUMMARY_FAILED";
-    public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
-
-    private ApiCodes() {
-    }
+/** 稳定的接口结果码。 */
+public enum ApiCodes {
+    /** 成功。 */
+    OK,
+    /** 缺少客户端头。 */
+    MISSING_CLIENT_HEADER,
+    /** 客户端平台非法。 */
+    INVALID_PLATFORM,
+    /** 未授权。 */
+    UNAUTHORIZED,
+    /** Token 已过期。 */
+    TOKEN_EXPIRED,
+    /** 请求不合法。 */
+    BAD_REQUEST,
+    /** 资源冲突。 */
+    CONFLICT,
+    /** 钱包摘要读取失败。 */
+    WALLET_SUMMARY_FAILED,
+    /** 未预期内部错误。 */
+    INTERNAL_ERROR
 }

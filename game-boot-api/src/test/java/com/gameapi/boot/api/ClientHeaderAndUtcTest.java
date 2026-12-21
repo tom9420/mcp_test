@@ -8,24 +8,29 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.gameapi.common.ApiCodes;
-import com.gameapi.common.ApiFields;
+import com.gameapi.common.ApiMessages;
 import com.gameapi.common.ClientHeaders;
-import com.gameapi.common.HttpStatuses;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+/** 客户端头与 UTC+0 时钟验收。 */
 @SpringBootTest
 @AutoConfigureMockMvc
 class ClientHeaderAndUtcTest {
 
+    /** TIME_PATH。 */
     private static final String TIME_PATH = "/api/system/time";
+
+    /** CODE_PATH。 */
     private static final String CODE_PATH = "$.code";
 
+    /** mockMvc。 */
     @Autowired
     private MockMvc mockMvc;
 
@@ -35,21 +40,20 @@ class ClientHeaderAndUtcTest {
                         .header(ClientHeaders.APP_VERSION, "1.0.0")
                         .header(ClientHeaders.DEVICE_ID, "device-1"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath(CODE_PATH, is(ApiCodes.MISSING_CLIENT_HEADER)))
+                .andExpect(jsonPath(CODE_PATH, is(ApiCodes.MISSING_CLIENT_HEADER.name())))
                 .andExpect(jsonPath("$.serverTime", endsWith("Z")))
                 .andReturn();
-        assertEquals(HttpStatuses.BAD_REQUEST, result.getResponse().getStatus());
+        assertEquals(HttpStatus.BAD_REQUEST.value(), result.getResponse().getStatus());
     }
 
     @Test
     void missingVersionHeaderIsRejected() throws Exception {
-        MvcResult result = mockMvc.perform(get(TIME_PATH)
-                        .header(ClientHeaders.PLATFORM, "h5")
-                        .header(ClientHeaders.DEVICE_ID, "device-1"))
+        MvcResult result = mockMvc.perform(
+                        get(TIME_PATH).header(ClientHeaders.PLATFORM, "h5").header(ClientHeaders.DEVICE_ID, "device-1"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath(CODE_PATH, is(ApiCodes.MISSING_CLIENT_HEADER)))
+                .andExpect(jsonPath(CODE_PATH, is(ApiCodes.MISSING_CLIENT_HEADER.name())))
                 .andReturn();
-        assertEquals(HttpStatuses.BAD_REQUEST, result.getResponse().getStatus());
+        assertEquals(HttpStatus.BAD_REQUEST.value(), result.getResponse().getStatus());
     }
 
     @Test
@@ -58,30 +62,30 @@ class ClientHeaderAndUtcTest {
                         .header(ClientHeaders.PLATFORM, "android")
                         .header(ClientHeaders.APP_VERSION, "1.0.0"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath(CODE_PATH, is(ApiCodes.MISSING_CLIENT_HEADER)))
+                .andExpect(jsonPath(CODE_PATH, is(ApiCodes.MISSING_CLIENT_HEADER.name())))
                 .andReturn();
-        assertEquals(HttpStatuses.BAD_REQUEST, result.getResponse().getStatus());
+        assertEquals(HttpStatus.BAD_REQUEST.value(), result.getResponse().getStatus());
     }
 
     @Test
     void unknownPlatformIsRejected() throws Exception {
         MvcResult result = mockMvc.perform(clientHeaders(get(TIME_PATH), "web"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath(CODE_PATH, is(ApiCodes.INVALID_PLATFORM)))
+                .andExpect(jsonPath(CODE_PATH, is(ApiCodes.INVALID_PLATFORM.name())))
                 .andReturn();
-        assertEquals(HttpStatuses.BAD_REQUEST, result.getResponse().getStatus());
+        assertEquals(HttpStatus.BAD_REQUEST.value(), result.getResponse().getStatus());
     }
 
     @Test
     void allowedPlatformsReturnUtcTime() throws Exception {
         MvcResult result = mockMvc.perform(clientHeaders(get(TIME_PATH), "h5"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath(CODE_PATH, is(ApiCodes.OK)))
-                .andExpect(jsonPath("$.data.timezone", is(ApiFields.TIMEZONE_UTC0)))
+                .andExpect(jsonPath(CODE_PATH, is(ApiCodes.OK.name())))
+                .andExpect(jsonPath("$.data.timezone", is(ApiMessages.TIMEZONE_UTC0.text())))
                 .andExpect(jsonPath("$.data.serverTime", endsWith("Z")))
                 .andExpect(jsonPath("$.serverTime", endsWith("Z")))
                 .andReturn();
-        assertEquals(HttpStatuses.OK, result.getResponse().getStatus());
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
     }
 
     @Test
@@ -89,7 +93,7 @@ class ClientHeaderAndUtcTest {
         MvcResult result = mockMvc.perform(clientHeaders(get(TIME_PATH), "android"))
                 .andExpect(status().isOk())
                 .andReturn();
-        assertEquals(HttpStatuses.OK, result.getResponse().getStatus());
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
     }
 
     @Test
@@ -97,7 +101,7 @@ class ClientHeaderAndUtcTest {
         MvcResult result = mockMvc.perform(clientHeaders(get(TIME_PATH), "ios"))
                 .andExpect(status().isOk())
                 .andReturn();
-        assertEquals(HttpStatuses.OK, result.getResponse().getStatus());
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
     }
 
     @Test
@@ -105,13 +109,11 @@ class ClientHeaderAndUtcTest {
         MvcResult result = mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
                 .andReturn();
-        assertEquals(HttpStatuses.OK, result.getResponse().getStatus());
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
     }
 
-    private static MockHttpServletRequestBuilder clientHeaders(
-            MockHttpServletRequestBuilder builder, String platform) {
-        return builder
-                .header(ClientHeaders.PLATFORM, platform)
+    private static MockHttpServletRequestBuilder clientHeaders(MockHttpServletRequestBuilder builder, String platform) {
+        return builder.header(ClientHeaders.PLATFORM, platform)
                 .header(ClientHeaders.APP_VERSION, "1.0.0")
                 .header(ClientHeaders.DEVICE_ID, "device-1");
     }

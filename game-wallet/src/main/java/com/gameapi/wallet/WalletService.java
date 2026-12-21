@@ -2,79 +2,112 @@ package com.gameapi.wallet;
 
 import com.gameapi.common.ApiCodes;
 import com.gameapi.common.ApiException;
-import com.gameapi.common.ApiFields;
-import com.gameapi.common.HttpStatuses;
-import com.gameapi.common.WalletCurrencies;
+import com.gameapi.common.ApiMessages;
+import com.gameapi.common.WalletCurrency;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 
-/**
- * Opens zero-balance wallets, returns summaries, and switches display currency without conversion.
- */
+/** 开通零余额钱包、返回摘要，并在不兑换的前提下切换展示币种。 */
+@RequiredArgsConstructor
 public class WalletService {
 
+    /** SC_SCALE。 */
     private static final int SC_SCALE = 2;
 
+    /** 钱包存储。 */
     private final WalletStore walletStore;
+
+    /** KYC 硬校验开关。 */
     private final KycHardCheck kycHardCheck;
 
-    public WalletService(WalletStore walletStore, KycHardCheck kycHardCheck) {
-        this.walletStore = walletStore;
-        this.kycHardCheck = kycHardCheck;
-    }
-
-    public Map<String, Object> openInternal(long userId) {
+    /**
+     * 内部开通钱包。
+     *
+     * @param userId 用户 ID
+     * @return 钱包摘要
+     */
+    public WalletSummaryDTO openInternal(long userId) {
         return toSummary(walletStore.openIfAbsent(userId));
     }
 
-    public Map<String, Object> summary(long userId) {
+    /**
+     * 读取钱包摘要。失败时不得返回零余额。
+     *
+     * @param userId 用户 ID
+     * @return 钱包摘要
+     */
+    public WalletSummaryDTO summary(long userId) {
         try {
             return toSummary(walletStore.load(userId));
-        } catch (RuntimeException ex) {
+        } catch (IllegalStateException ex) {
             ApiException failed = new ApiException(
-                    ApiCodes.WALLET_SUMMARY_FAILED, "wallet summary failed", HttpStatuses.INTERNAL_ERROR);
+                    ApiCodes.WALLET_SUMMARY_FAILED,
+                    ApiMessages.WALLET_SUMMARY_FAILED.text(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
             failed.initCause(ex);
             throw failed;
         }
     }
 
-    public Map<String, Object> switchCurrency(long userId, String currency) {
-        if (!WalletCurrencies.isSupported(currency)) {
-            throw new ApiException(ApiCodes.BAD_REQUEST, "currency must be GC or SC", HttpStatuses.BAD_REQUEST);
+    /**
+     * 切换展示币种，余额不得被兑换。
+     *
+     * @param userId 用户 ID
+     * @param currency 目标币种
+     * @return 切换后的摘要
+     */
+    public WalletSummaryDTO switchCurrency(long userId, WalletCurrency currency) {
+        if (currency == null) {
+            throw new ApiException(ApiCodes.BAD_REQUEST, ApiMessages.INVALID_CURRENCY.text(), HttpStatus.BAD_REQUEST);
         }
         WalletSnapshot before = walletStore.load(userId);
         WalletSnapshot after = walletStore.switchCurrency(userId, currency);
-        if (before.getGcAvailable() != after.getGcAvailable()
-                || before.getScAvailable() != after.getScAvailable()
-                || before.getLockedSc() != after.getLockedSc()) {
+        if (balancesChanged(before, after)) {
             throw new ApiException(
-                    ApiCodes.INTERNAL_ERROR, "currency switch must not convert balances",
-                    HttpStatuses.INTERNAL_ERROR);
+                    ApiCodes.INTERNAL_ERROR,
+                    ApiMessages.CURRENCY_SWITCH_NO_CONVERT.text(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
         }
         return toSummary(after);
     }
 
-    public boolean kycHardCheckEnabled() {
-        return kycHardCheck.isEnabled();
+    private WalletSummaryDTO toSummary(WalletSnapshot snapshot) {
+        return WalletSummaryDTO.builder()
+                .gcBalance(formatGc(snapshot.getGcAvailable()))
+                .scBalance(formatSc(snapshot.getScAvailable()))
+                .lockedScBalance(formatSc(snapshot.getLockedSc()))
+                .currentCurrency(snapshot.getCurrentCurrency())
+                .kycStatus(kycHardCheck.statusForDisplay())
+                .build();
     }
 
-    private Map<String, Object> toSummary(WalletSnapshot snapshot) {
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put(ApiFields.GC_BALANCE, formatGc(snapshot.getGcAvailable()));
-        data.put(ApiFields.SC_BALANCE, formatSc(snapshot.getScAvailable()));
-        data.put(ApiFields.LOCKED_SC_BALANCE, formatSc(snapshot.getLockedSc()));
-        data.put(ApiFields.CURRENT_CURRENCY, snapshot.getCurrentCurrency());
-        data.put(ApiFields.KYC_STATUS, kycHardCheck.statusForDisplay());
-        return data;
+    private static boolean balancesChanged(WalletSnapshot before, WalletSnapshot after) {
+        return before.getGcAvailable() != after.getGcAvailable()
+                || before.getScAvailable() != after.getScAvailable()
+                || before.getLockedSc() != after.getLockedSc();
     }
 
+    /**
+     * 将 GC 最小单位格式化为整数字符串。
+     *
+     * @param amount GC 数量
+     * @return 展示字符串
+     */
     static String formatGc(long amount) {
         return Long.toString(amount);
     }
 
+    /**
+     * 将 SC 最小单位格式化为两位小数字符串。
+     *
+     * @param minorUnits SC 最小单位
+     * @return 展示字符串
+     */
     static String formatSc(long minorUnits) {
-        return BigDecimal.valueOf(minorUnits, SC_SCALE).setScale(SC_SCALE, RoundingMode.UNNECESSARY).toPlainString();
+        return BigDecimal.valueOf(minorUnits, SC_SCALE)
+                .setScale(SC_SCALE, RoundingMode.UNNECESSARY)
+                .toPlainString();
     }
 }

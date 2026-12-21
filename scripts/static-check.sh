@@ -7,6 +7,7 @@ export PATH="${HOME}/.local/bin:${PATH}"
 
 mvn -DskipTests=false test
 mvn -DskipTests -Dcheckstyle.skip=true -Dpmd.skip=true install
+mvn spotless:check
 mvn checkstyle:check
 mvn pmd:check
 bash "$ROOT/scripts/check-java-redlines.sh"

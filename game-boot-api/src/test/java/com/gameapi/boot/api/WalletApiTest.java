@@ -9,8 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.gameapi.common.ApiCodes;
 import com.gameapi.common.AuthHeaders;
 import com.gameapi.common.ClientHeaders;
-import com.gameapi.common.HttpStatuses;
-import com.gameapi.common.WalletCurrencies;
+import com.gameapi.common.WalletCurrency;
 import com.gameapi.wallet.InMemoryWalletStore;
 import com.gameapi.wallet.WalletStore;
 import com.jayway.jsonpath.JsonPath;
@@ -19,22 +18,31 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+/** 钱包摘要、切币种与失败路径验收。 */
 @SpringBootTest
 @AutoConfigureMockMvc
 class WalletApiTest {
 
-    private static final String GC_BALANCE = "$.data.gc_balance";
+    /** GC_BALANCE。 */
+    private static final String GC_BALANCE = "$.data.gcBalance";
+
+    /** INTERNAL_TOKEN。 */
     private static final String INTERNAL_TOKEN = "test-internal-token";
+
+    /** TOKEN_TTL_SECONDS。 */
     private static final long TOKEN_TTL_SECONDS = 60L;
 
+    /** mockMvc。 */
     @Autowired
     private MockMvc mockMvc;
 
+    /** walletStore。 */
     @Autowired
     private WalletStore walletStore;
 
@@ -54,10 +62,10 @@ class WalletApiTest {
                         .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(GC_BALANCE).value("0"))
-                .andExpect(jsonPath("$.data.sc_balance").value("0.00"))
-                .andExpect(jsonPath("$.data.locked_sc_balance").value("0.00"))
+                .andExpect(jsonPath("$.data.scBalance").value("0.00"))
+                .andExpect(jsonPath("$.data.lockedScBalance").value("0.00"))
                 .andReturn();
-        assertEquals(HttpStatuses.OK, result.getResponse().getStatus());
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
     }
 
     @Test
@@ -70,11 +78,11 @@ class WalletApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currency\":\"SC\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.current_currency").value(WalletCurrencies.SC))
+                .andExpect(jsonPath("$.data.currentCurrency").value(WalletCurrency.SC.name()))
                 .andExpect(jsonPath(GC_BALANCE).value("0"))
-                .andExpect(jsonPath("$.data.sc_balance").value("0.00"))
+                .andExpect(jsonPath("$.data.scBalance").value("0.00"))
                 .andReturn();
-        assertEquals(HttpStatuses.OK, switched.getResponse().getStatus());
+        assertEquals(HttpStatus.OK.value(), switched.getResponse().getStatus());
     }
 
     @Test
@@ -86,10 +94,11 @@ class WalletApiTest {
         MvcResult result = mockMvc.perform(client(get("/api/wallet/summary"))
                         .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.code").value(ApiCodes.WALLET_SUMMARY_FAILED))
+                .andExpect(jsonPath("$.code").value(ApiCodes.WALLET_SUMMARY_FAILED.name()))
                 .andExpect(jsonPath(GC_BALANCE).doesNotExist())
                 .andReturn();
-        assertEquals(HttpStatuses.INTERNAL_ERROR, result.getResponse().getStatus());
+        assertEquals(
+                HttpStatus.INTERNAL_SERVER_ERROR.value(), result.getResponse().getStatus());
     }
 
     @Test
@@ -99,10 +108,11 @@ class WalletApiTest {
         MvcResult missing = mockMvc.perform(client(get("/api/wallet/summary"))
                         .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.code").value(ApiCodes.WALLET_SUMMARY_FAILED))
+                .andExpect(jsonPath("$.code").value(ApiCodes.WALLET_SUMMARY_FAILED.name()))
                 .andExpect(jsonPath(GC_BALANCE).doesNotExist())
                 .andReturn();
-        assertEquals(HttpStatuses.INTERNAL_ERROR, missing.getResponse().getStatus());
+        assertEquals(
+                HttpStatus.INTERNAL_SERVER_ERROR.value(), missing.getResponse().getStatus());
         mockMvc.perform(internal(post("/internal/wallet/open"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\":" + userId + "}"))
@@ -138,8 +148,7 @@ class WalletApiTest {
     }
 
     private static MockHttpServletRequestBuilder client(MockHttpServletRequestBuilder builder) {
-        return builder
-                .header(ClientHeaders.PLATFORM, "android")
+        return builder.header(ClientHeaders.PLATFORM, "android")
                 .header(ClientHeaders.APP_VERSION, "1.0.0")
                 .header(ClientHeaders.DEVICE_ID, "device-1");
     }

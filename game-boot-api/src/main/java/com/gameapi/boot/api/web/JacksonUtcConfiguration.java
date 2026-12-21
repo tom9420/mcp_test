@@ -5,12 +5,15 @@ import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomize
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * Forces Jackson date formatting onto UTC+0.
- */
+/** 将 Jackson 日期格式固定为 UTC+0。 */
 @Configuration
 public class JacksonUtcConfiguration {
 
+    /**
+     * 提供 UTC 时区定制器。
+     *
+     * @return Jackson 定制器
+     */
     @Bean
     public JsonMapperBuilderCustomizer utcJsonMapperCustomizer() {
         return builder -> builder.defaultTimeZone(TimeZone.getTimeZone("UTC"));

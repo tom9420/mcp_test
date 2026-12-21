@@ -1,2 +1,2 @@
-/** Scaffold placeholder for game-activity. No business API in SCAFFOLD_ONLY. */
+/** 活动模块包。当前仅保留 Maven 模块骨架。 */
 package com.gameapi.activity;

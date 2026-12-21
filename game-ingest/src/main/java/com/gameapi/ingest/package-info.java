@@ -1,2 +1,2 @@
-/** Scaffold placeholder for game-ingest. No business API in SCAFFOLD_ONLY. */
+/** 接入模块包。当前仅保留 Maven 模块骨架。 */
 package com.gameapi.ingest;

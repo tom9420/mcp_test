@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.gameapi.common.AuthHeaders;
-import com.gameapi.common.WalletCurrencies;
+import com.gameapi.common.WalletCurrency;
 import com.gameapi.shard.LogicalShard;
 import com.gameapi.shard.PhysicalShardMapping;
 import com.gameapi.user.UserStore;
@@ -36,50 +36,71 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
 
-@SpringBootTest(properties = {
-        "game.runtime.allow-memory-store=false",
-        "game.user.store=mysql",
-        "game.wallet.store=mysql",
-        "game.user.id-worker-id=3",
-        "game.auth.token-secret=test-only-hmac-secret-not-for-prod",
-        "game.internal.token=test-internal-token"
-})
+/** Testcontainers MySQL 下的用户与钱包持久化验收。 */
+@SpringBootTest(
+        properties = {
+            "game.runtime.allow-memory-store=false",
+            "game.user.store=mysql",
+            "game.wallet.store=mysql",
+            "game.user.id-worker-id=3",
+            "game.auth.token-secret=test-only-hmac-secret-not-for-prod",
+            "game.internal.token=test-internal-token"
+        })
 @AutoConfigureMockMvc
 @Testcontainers
 class MysqlUserWalletStoreTest {
 
+    /** INTERNAL_TOKEN。 */
     private static final String INTERNAL_TOKEN = "test-internal-token";
+
+    /** MYSQL_IMAGE。 */
     private static final String MYSQL_IMAGE = "mysql:8.0";
+
+    /** MYSQL_ROOT。 */
     private static final String MYSQL_ROOT = "root";
+
+    /** PRIMARY0_SHARD。 */
     private static final int PRIMARY0_SHARD = 0;
+
+    /** PRIMARY1_SHARD。 */
     private static final int PRIMARY1_SHARD = 32;
+
+    /** OPEN_ACCOUNT_ROWS。 */
     private static final int OPEN_ACCOUNT_ROWS = 2;
+
+    /** OVERSIZE_HASH_LENGTH。 */
     private static final int OVERSIZE_HASH_LENGTH = 300;
 
+    /** 用户库容器。 */
     @Container
     private static final MySQLContainer USER_MYSQL = new MySQLContainer(MYSQL_IMAGE)
             .withDatabaseName("user_db")
             .withUsername("game")
             .withPassword("test-mysql-secret");
 
+    /** 钱包主库 0 容器。 */
     @Container
     private static final MySQLContainer WALLET0_MYSQL = new MySQLContainer(MYSQL_IMAGE)
             .withDatabaseName("wallet_root")
             .withUsername("game")
             .withPassword("test-mysql-secret");
 
+    /** 钱包主库 1 容器。 */
     @Container
     private static final MySQLContainer WALLET1_MYSQL = new MySQLContainer(MYSQL_IMAGE)
             .withDatabaseName("wallet_root")
             .withUsername("game")
             .withPassword("test-mysql-secret");
 
+    /** mockMvc。 */
     @Autowired
     private MockMvc mockMvc;
 
+    /** userStore。 */
     @Autowired
     private UserStore userStore;
 
+    /** walletStore。 */
     @Autowired
     private WalletStore walletStore;
 
@@ -131,7 +152,7 @@ class MysqlUserWalletStoreTest {
         assertEquals(0, countWalletAccounts(WALLET1_MYSQL, "wallet_32", primary0User));
         assertEquals(OPEN_ACCOUNT_ROWS, countWalletAccounts(WALLET1_MYSQL, "wallet_32", primary1User));
         assertEquals(0, countWalletAccounts(WALLET0_MYSQL, "wallet_00", primary1User));
-        assertEquals(WalletCurrencies.GC, walletStore.load(primary0User).getCurrentCurrency());
+        assertEquals(WalletCurrency.GC, walletStore.load(primary0User).getCurrentCurrency());
     }
 
     @Test
@@ -141,10 +162,14 @@ class MysqlUserWalletStoreTest {
             userId++;
         }
         walletStore.openIfAbsent(userId);
-        assertEquals(OPEN_ACCOUNT_ROWS, countQualified(WALLET0_MYSQL,
-                "SELECT COUNT(*) FROM wallet_00.wallet_account WHERE user_id = ?", userId));
-        assertEquals(1, countQualified(WALLET0_MYSQL,
-                "SELECT COUNT(*) FROM wallet_00.wallet_preference WHERE user_id = ?", userId));
+        assertEquals(
+                OPEN_ACCOUNT_ROWS,
+                countQualified(
+                        WALLET0_MYSQL, "SELECT COUNT(*) FROM wallet_00.wallet_account WHERE user_id = ?", userId));
+        assertEquals(
+                1,
+                countQualified(
+                        WALLET0_MYSQL, "SELECT COUNT(*) FROM wallet_00.wallet_preference WHERE user_id = ?", userId));
         assertFalse(unqualifiedWalletAccountVisible(WALLET0_MYSQL));
     }
 
@@ -201,14 +226,17 @@ class MysqlUserWalletStoreTest {
     }
 
     private static String serverUrl(MySQLContainer container) {
-        return "jdbc:mysql://" + container.getHost() + ":" + container.getMappedPort(MySQLContainer.MYSQL_PORT)
+        return "jdbc:mysql://"
+                + container.getHost()
+                + ":"
+                + container.getMappedPort(MySQLContainer.MYSQL_PORT)
                 + "/?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8";
     }
 
     private static void applySql(MySQLContainer container, String database, Path sqlFile) throws Exception {
         String sql = Files.readString(sqlFile);
-        try (Connection connection = DriverManager.getConnection(
-                serverUrl(container), MYSQL_ROOT, container.getPassword());
+        try (Connection connection =
+                        DriverManager.getConnection(serverUrl(container), MYSQL_ROOT, container.getPassword());
                 Statement statement = connection.createStatement()) {
             statement.execute("USE `" + database + "`");
             for (String part : sql.split(";")) {
@@ -225,8 +253,8 @@ class MysqlUserWalletStoreTest {
     }
 
     private static void executeAsRoot(MySQLContainer container, String sql) throws SQLException {
-        try (Connection connection = DriverManager.getConnection(
-                serverUrl(container), MYSQL_ROOT, container.getPassword());
+        try (Connection connection =
+                        DriverManager.getConnection(serverUrl(container), MYSQL_ROOT, container.getPassword());
                 Statement statement = connection.createStatement()) {
             statement.execute(sql);
         }
@@ -234,9 +262,9 @@ class MysqlUserWalletStoreTest {
 
     private int countUserRows(String loginName) {
         try (Connection connection = DriverManager.getConnection(
-                USER_MYSQL.getJdbcUrl(), USER_MYSQL.getUsername(), USER_MYSQL.getPassword());
-                PreparedStatement statement = connection.prepareStatement(
-                        "SELECT COUNT(*) FROM user_account WHERE login_name = ?")) {
+                        USER_MYSQL.getJdbcUrl(), USER_MYSQL.getUsername(), USER_MYSQL.getPassword());
+                PreparedStatement statement =
+                        connection.prepareStatement("SELECT COUNT(*) FROM user_account WHERE login_name = ?")) {
             statement.setString(1, loginName);
             try (ResultSet resultSet = statement.executeQuery()) {
                 resultSet.next();
@@ -247,15 +275,14 @@ class MysqlUserWalletStoreTest {
         }
     }
 
-    private static int countWalletAccounts(MySQLContainer container, String database, long userId)
-            throws SQLException {
-        return countQualified(container,
-                "SELECT COUNT(*) FROM " + database + ".wallet_account WHERE user_id = ?", userId);
+    private static int countWalletAccounts(MySQLContainer container, String database, long userId) throws SQLException {
+        return countQualified(
+                container, "SELECT COUNT(*) FROM " + database + ".wallet_account WHERE user_id = ?", userId);
     }
 
     private static int countQualified(MySQLContainer container, String sql, long userId) throws SQLException {
         try (Connection connection = DriverManager.getConnection(
-                serverUrl(container), container.getUsername(), container.getPassword());
+                        serverUrl(container), container.getUsername(), container.getPassword());
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, userId);
             try (ResultSet resultSet = statement.executeQuery()) {
@@ -267,7 +294,7 @@ class MysqlUserWalletStoreTest {
 
     private static boolean unqualifiedWalletAccountVisible(MySQLContainer container) throws SQLException {
         try (Connection connection = DriverManager.getConnection(
-                serverUrl(container), container.getUsername(), container.getPassword());
+                        serverUrl(container), container.getUsername(), container.getPassword());
                 Statement statement = connection.createStatement()) {
             try (ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM wallet_account")) {
                 resultSet.next();

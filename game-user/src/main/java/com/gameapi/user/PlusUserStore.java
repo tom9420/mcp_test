@@ -1,6 +1,6 @@
 package com.gameapi.user;
 
-import com.gameapi.common.AccountStatuses;
+import com.gameapi.common.AccountStatus;
 import com.gameapi.common.UtcTimes;
 import com.gameapi.user.entity.UserAccountEntity;
 import com.gameapi.user.entity.UserCredentialEntity;
@@ -13,19 +13,38 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/**
- * User-db persistence via MyBatis-Plus. Registration writes only the user database.
- */
+/** 通过 MyBatis-Plus 持久化用户。注册只写用户库。 */
 public final class PlusUserStore implements UserStore {
 
+    /** 账户 Mapper。 */
     private final UserAccountMapper accountMapper;
+
+    /** 资料 Mapper。 */
     private final UserProfileMapper profileMapper;
+
+    /** 凭证 Mapper。 */
     private final UserCredentialMapper credentialMapper;
+
+    /** 用户库事务模板。 */
     private final TransactionTemplate transactionTemplate;
+
+    /** 雪花 ID 生成器。 */
     private final SnowflakeIdGenerator idGenerator;
 
-    public PlusUserStore(UserAccountMapper accountMapper, UserProfileMapper profileMapper,
-            UserCredentialMapper credentialMapper, TransactionTemplate transactionTemplate,
+    /**
+     * 构造用户存储。
+     *
+     * @param accountMapper 账户 Mapper
+     * @param profileMapper 资料 Mapper
+     * @param credentialMapper 凭证 Mapper
+     * @param transactionTemplate 事务模板
+     * @param idGenerator ID 生成器
+     */
+    public PlusUserStore(
+            UserAccountMapper accountMapper,
+            UserProfileMapper profileMapper,
+            UserCredentialMapper credentialMapper,
+            TransactionTemplate transactionTemplate,
             SnowflakeIdGenerator idGenerator) {
         this.accountMapper = accountMapper;
         this.profileMapper = profileMapper;
@@ -34,11 +53,24 @@ public final class PlusUserStore implements UserStore {
         this.idGenerator = idGenerator;
     }
 
+    /**
+     * 创建用户。
+     *
+     * @param loginName 登录名
+     * @param passwordHash 密码哈希，可空
+     * @return 用户记录
+     */
     @Override
     public UserRecord create(String loginName, String passwordHash) {
         return transactionTemplate.execute(status -> insertUser(loginName, passwordHash));
     }
 
+    /**
+     * 按 ID 查找用户。
+     *
+     * @param userId 用户 ID
+     * @return 用户记录
+     */
     @Override
     public Optional<UserRecord> findById(long userId) {
         UserAccountEntity row = accountMapper.selectById(userId);
@@ -48,6 +80,12 @@ public final class PlusUserStore implements UserStore {
         return Optional.of(new UserRecord(row.getUserId(), row.getLoginName(), row.getStatus()));
     }
 
+    /**
+     * 读取密码哈希。
+     *
+     * @param userId 用户 ID
+     * @return 密码哈希
+     */
     @Override
     public Optional<String> findPasswordHash(long userId) {
         UserCredentialEntity row = credentialMapper.selectById(userId);
@@ -63,7 +101,7 @@ public final class PlusUserStore implements UserStore {
         UserAccountEntity account = new UserAccountEntity();
         account.setUserId(userId);
         account.setLoginName(loginName);
-        account.setStatus(AccountStatuses.NORMAL);
+        account.setStatus(AccountStatus.NORMAL.code());
         account.setCreatedAt(now);
         account.setUpdatedAt(now);
         accountMapper.insert(account);
@@ -81,6 +119,6 @@ public final class PlusUserStore implements UserStore {
             credential.setUpdatedAt(now);
             credentialMapper.insert(credential);
         }
-        return new UserRecord(userId, loginName, AccountStatuses.NORMAL);
+        return new UserRecord(userId, loginName, AccountStatus.NORMAL.code());
     }
 }

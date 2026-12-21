@@ -1,339 +1,185 @@
 package com.gameapi.shard;
 
-import java.sql.Array;
-import java.sql.Blob;
-import java.sql.CallableStatement;
-import java.sql.Clob;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.sql.Connection;
-import java.sql.DatabaseMetaData;
-import java.sql.NClob;
-import java.sql.PreparedStatement;
-import java.sql.SQLClientInfoException;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
-import java.sql.SQLWarning;
-import java.sql.SQLXML;
-import java.sql.Savepoint;
-import java.sql.Statement;
-import java.sql.Struct;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Properties;
 import java.util.Locale;
-import java.util.concurrent.Executor;
+import java.util.Objects;
 
 /**
- * Connection wrapper that forbids catalog switching. SQL must use wallet_xx.table prefixes.
- * REDLINE-ALLOW: shard infrastructure JDBC wrapper, not a business/DAO store.
+ * 禁止切换 catalog 的连接包装。SQL 必须使用 wallet_xx.table 前缀。用 JDK 代理拦截 {@link Connection}，避免在单一类型上展开全部
+ * JDBC 方法。 REDLINE-ALLOW: shard infrastructure JDBC wrapper, not a business/DAO store.
  */
-public final class CatalogGuardConnection implements Connection {
+public final class CatalogGuardConnection implements InvocationHandler {
 
+    /** 拦截 catalog 切换。 */
+    private static final String SET_CATALOG = "setCatalog";
+
+    /** 拦截 schema 切换。 */
+    private static final String SET_SCHEMA = "setSchema";
+
+    /** 预编译 SQL。 */
+    private static final String PREPARE_STATEMENT = "prepareStatement";
+
+    /** 预编译调用。 */
+    private static final String PREPARE_CALL = "prepareCall";
+
+    /** 本地 SQL 转换。 */
+    private static final String NATIVE_SQL = "nativeSQL";
+
+    /** 解包。 */
+    private static final String UNWRAP = "unwrap";
+
+    /** 判断是否可解包。 */
+    private static final String IS_WRAPPER_FOR = "isWrapperFor";
+
+    /** Object.equals。 */
+    private static final String EQUALS = "equals";
+
+    /** Object.hashCode。 */
+    private static final String HASH_CODE = "hashCode";
+
+    /** Object.toString。 */
+    private static final String TO_STRING = "toString";
+
+    /** 反射调用失败时的统一文案。 */
+    private static final String INVOKE_FAILED = "catalog guard invoke failed";
+
+    /** 被包装的真实连接。 */
     private final Connection delegate;
 
-    public CatalogGuardConnection(Connection delegate) {
+    private CatalogGuardConnection(Connection delegate) {
         this.delegate = Objects.requireNonNull(delegate, "delegate");
     }
 
-    @Override
-    public void setCatalog(String catalog) throws SQLException {
-        throw new SQLFeatureNotSupportedException(
-                "USE/setCatalog is forbidden; qualify tables as wallet_xx.table");
-    }
-
-    @Override
-    public String getCatalog() throws SQLException {
-        return delegate.getCatalog();
-    }
-
-    @Override
-    public Statement createStatement() throws SQLException {
-        return delegate.createStatement();
-    }
-
-    @Override
-    public PreparedStatement prepareStatement(String sql) throws SQLException {
-        rejectUse(sql);
-        return delegate.prepareStatement(sql);
-    }
-
-    @Override
-    public CallableStatement prepareCall(String sql) throws SQLException {
-        rejectUse(sql);
-        return delegate.prepareCall(sql);
-    }
-
-    @Override
-    public String nativeSQL(String sql) throws SQLException {
-        rejectUse(sql);
-        return delegate.nativeSQL(sql);
-    }
-
-    @Override
-    public void setAutoCommit(boolean autoCommit) throws SQLException {
-        delegate.setAutoCommit(autoCommit);
-    }
-
-    @Override
-    public boolean getAutoCommit() throws SQLException {
-        return delegate.getAutoCommit();
-    }
-
-    @Override
-    public void commit() throws SQLException {
-        delegate.commit();
-    }
-
-    @Override
-    public void rollback() throws SQLException {
-        delegate.rollback();
-    }
-
-    @Override
-    public void close() throws SQLException {
-        delegate.close();
-    }
-
-    @Override
-    public boolean isClosed() throws SQLException {
-        return delegate.isClosed();
-    }
-
-    @Override
-    public DatabaseMetaData getMetaData() throws SQLException {
-        return delegate.getMetaData();
-    }
-
-    @Override
-    public void setReadOnly(boolean readOnly) throws SQLException {
-        delegate.setReadOnly(readOnly);
-    }
-
-    @Override
-    public boolean isReadOnly() throws SQLException {
-        return delegate.isReadOnly();
-    }
-
-    @Override
-    public void setTransactionIsolation(int level) throws SQLException {
-        delegate.setTransactionIsolation(level);
-    }
-
-    @Override
-    public int getTransactionIsolation() throws SQLException {
-        return delegate.getTransactionIsolation();
-    }
-
-    @Override
-    public SQLWarning getWarnings() throws SQLException {
-        return delegate.getWarnings();
-    }
-
-    @Override
-    public void clearWarnings() throws SQLException {
-        delegate.clearWarnings();
-    }
-
-    @Override
-    public Statement createStatement(int resultSetType, int resultSetConcurrency) throws SQLException {
-        return delegate.createStatement(resultSetType, resultSetConcurrency);
-    }
-
-    @Override
-    public PreparedStatement prepareStatement(String sql, int resultSetType, int resultSetConcurrency)
-            throws SQLException {
-        rejectUse(sql);
-        return delegate.prepareStatement(sql, resultSetType, resultSetConcurrency);
-    }
-
-    @Override
-    public CallableStatement prepareCall(String sql, int resultSetType, int resultSetConcurrency)
-            throws SQLException {
-        rejectUse(sql);
-        return delegate.prepareCall(sql, resultSetType, resultSetConcurrency);
-    }
-
-    @Override
-    public Map<String, Class<?>> getTypeMap() throws SQLException {
-        return delegate.getTypeMap();
-    }
-
-    @Override
-    public void setTypeMap(Map<String, Class<?>> map) throws SQLException {
-        delegate.setTypeMap(map);
-    }
-
-    @Override
-    public void setHoldability(int holdability) throws SQLException {
-        delegate.setHoldability(holdability);
-    }
-
-    @Override
-    public int getHoldability() throws SQLException {
-        return delegate.getHoldability();
-    }
-
-    @Override
-    public Savepoint setSavepoint() throws SQLException {
-        return delegate.setSavepoint();
-    }
-
-    @Override
-    public Savepoint setSavepoint(String name) throws SQLException {
-        return delegate.setSavepoint(name);
-    }
-
-    @Override
-    public void rollback(Savepoint savepoint) throws SQLException {
-        delegate.rollback(savepoint);
-    }
-
-    @Override
-    public void releaseSavepoint(Savepoint savepoint) throws SQLException {
-        delegate.releaseSavepoint(savepoint);
-    }
-
-    @Override
-    public Statement createStatement(int resultSetType, int resultSetConcurrency, int resultSetHoldability)
-            throws SQLException {
-        return delegate.createStatement(resultSetType, resultSetConcurrency, resultSetHoldability);
-    }
-
-    @Override
-    public PreparedStatement prepareStatement(
-            String sql, int resultSetType, int resultSetConcurrency, int resultSetHoldability)
-            throws SQLException {
-        rejectUse(sql);
-        return delegate.prepareStatement(sql, resultSetType, resultSetConcurrency, resultSetHoldability);
-    }
-
-    @Override
-    public CallableStatement prepareCall(
-            String sql, int resultSetType, int resultSetConcurrency, int resultSetHoldability)
-            throws SQLException {
-        rejectUse(sql);
-        return delegate.prepareCall(sql, resultSetType, resultSetConcurrency, resultSetHoldability);
-    }
-
-    @Override
-    public PreparedStatement prepareStatement(String sql, int autoGeneratedKeys) throws SQLException {
-        rejectUse(sql);
-        return delegate.prepareStatement(sql, autoGeneratedKeys);
-    }
-
-    @Override
-    public PreparedStatement prepareStatement(String sql, int[] columnIndexes) throws SQLException {
-        rejectUse(sql);
-        return delegate.prepareStatement(sql, columnIndexes);
-    }
-
-    @Override
-    public PreparedStatement prepareStatement(String sql, String[] columnNames) throws SQLException {
-        rejectUse(sql);
-        return delegate.prepareStatement(sql, columnNames);
-    }
-
-    @Override
-    public Clob createClob() throws SQLException {
-        return delegate.createClob();
-    }
-
-    @Override
-    public Blob createBlob() throws SQLException {
-        return delegate.createBlob();
-    }
-
-    @Override
-    public NClob createNClob() throws SQLException {
-        return delegate.createNClob();
-    }
-
-    @Override
-    public SQLXML createSQLXML() throws SQLException {
-        return delegate.createSQLXML();
-    }
-
-    @Override
-    public boolean isValid(int timeout) throws SQLException {
-        return delegate.isValid(timeout);
-    }
-
-    @Override
-    public void setClientInfo(String name, String value) throws SQLClientInfoException {
-        delegate.setClientInfo(name, value);
-    }
-
-    @Override
-    public void setClientInfo(Properties properties) throws SQLClientInfoException {
-        delegate.setClientInfo(properties);
-    }
-
-    @Override
-    public String getClientInfo(String name) throws SQLException {
-        return delegate.getClientInfo(name);
-    }
-
-    @Override
-    public Properties getClientInfo() throws SQLException {
-        return delegate.getClientInfo();
-    }
-
-    @Override
-    public Array createArrayOf(String typeName, Object[] elements) throws SQLException {
-        return delegate.createArrayOf(typeName, elements);
-    }
-
-    @Override
-    public Struct createStruct(String typeName, Object[] attributes) throws SQLException {
-        return delegate.createStruct(typeName, attributes);
-    }
-
-    @Override
-    public void setSchema(String schema) throws SQLException {
-        throw new SQLFeatureNotSupportedException(
-                "setSchema is forbidden; qualify tables as wallet_xx.table");
-    }
-
-    @Override
-    public String getSchema() throws SQLException {
-        return delegate.getSchema();
-    }
-
-    @Override
-    public void abort(Executor executor) throws SQLException {
-        delegate.abort(executor);
-    }
-
-    @Override
-    public void setNetworkTimeout(Executor executor, int milliseconds) throws SQLException {
-        delegate.setNetworkTimeout(executor, milliseconds);
-    }
-
-    @Override
-    public int getNetworkTimeout() throws SQLException {
-        return delegate.getNetworkTimeout();
-    }
-
-    @Override
-    public <T> T unwrap(Class<T> iface) throws SQLException {
-        if (iface.isInstance(this)) {
-            return iface.cast(this);
+    /**
+     * 包装底层连接并返回受守卫的 {@link Connection}。
+     *
+     * @param delegate 真实连接
+     * @return 禁止切换 catalog 的连接
+     */
+    public static Connection wrap(Connection delegate) {
+        CatalogGuardConnection handler = new CatalogGuardConnection(delegate);
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        if (loader == null) {
+            loader = ClassLoader.getSystemClassLoader();
         }
-        return delegate.unwrap(iface);
+        return (Connection) Proxy.newProxyInstance(loader, new Class<?>[] {Connection.class}, handler);
     }
 
+    /**
+     * 拦截 catalog/schema 切换与 USE 语句，其余调用转给底层连接。
+     *
+     * @param proxy 代理连接
+     * @param method 被调用方法
+     * @param args 调用参数
+     * @return 底层返回值
+     */
     @Override
-    public boolean isWrapperFor(Class<?> iface) throws SQLException {
-        return iface.isInstance(this) || delegate.isWrapperFor(iface);
+    public Object invoke(Object proxy, Method method, Object[] args) throws SQLException {
+        if (Object.class.equals(method.getDeclaringClass())) {
+            return invokeObjectMethod(proxy, method, args);
+        }
+        rejectForbiddenCall(method, args);
+        String name = method.getName();
+        if (UNWRAP.equals(name) || IS_WRAPPER_FOR.equals(name)) {
+            return handleWrapper(proxy, name, (Class<?>) args[0]);
+        }
+        return invokeDelegate(method, args);
     }
 
+    /**
+     * 拒绝 USE 语句。
+     *
+     * @param sql SQL 文本
+     */
     static void rejectUse(String sql) throws SQLException {
         if (sql == null) {
             return;
         }
         String normalized = sql.trim().toLowerCase(Locale.ROOT);
         if (normalized.startsWith("use ") || normalized.startsWith("use`")) {
-            throw new SQLFeatureNotSupportedException(
-                    "USE is forbidden; qualify tables as wallet_xx.table");
+            throw new SQLFeatureNotSupportedException("USE is forbidden; qualify tables as wallet_xx.table");
         }
+    }
+
+    private Object invokeObjectMethod(Object proxy, Method method, Object... callArgs) throws SQLException {
+        String name = method.getName();
+        if (EQUALS.equals(name)) {
+            Object other = callArgs == null || callArgs.length == 0 ? null : callArgs[0];
+            return other != null
+                    && System.identityHashCode(proxy) == System.identityHashCode(other)
+                    && proxy.getClass().equals(other.getClass());
+        }
+        if (HASH_CODE.equals(name)) {
+            return System.identityHashCode(proxy);
+        }
+        if (TO_STRING.equals(name)) {
+            return "CatalogGuardConnection";
+        }
+        return invokeDelegate(method, callArgs);
+    }
+
+    private static void rejectForbiddenCall(Method method, Object... callArgs) throws SQLException {
+        String name = method.getName();
+        if (SET_CATALOG.equals(name)) {
+            throw new SQLFeatureNotSupportedException("USE/setCatalog is forbidden; qualify tables as wallet_xx.table");
+        }
+        if (SET_SCHEMA.equals(name)) {
+            throw new SQLFeatureNotSupportedException("setSchema is forbidden; qualify tables as wallet_xx.table");
+        }
+        boolean sqlMethod = PREPARE_STATEMENT.equals(name) || PREPARE_CALL.equals(name) || NATIVE_SQL.equals(name);
+        if (sqlMethod && callArgs != null && callArgs.length > 0 && callArgs[0] instanceof String sql) {
+            rejectUse(sql);
+        }
+    }
+
+    private Object handleWrapper(Object proxy, String name, Class<?> iface) throws SQLException {
+        if (UNWRAP.equals(name)) {
+            if (iface.isInstance(proxy)) {
+                return proxy;
+            }
+            return delegate.unwrap(iface);
+        }
+        return iface.isInstance(proxy) || delegate.isWrapperFor(iface);
+    }
+
+    private Object invokeDelegate(Method method, Object... callArgs) throws SQLException {
+        try {
+            return method.invoke(delegate, callArgs);
+        } catch (InvocationTargetException ex) {
+            throw preserveInvokeFailure(ex);
+        } catch (ReflectiveOperationException ex) {
+            throw new SQLException(INVOKE_FAILED, ex);
+        }
+    }
+
+    private static SQLException preserveInvokeFailure(InvocationTargetException ex) throws SQLException {
+        Throwable cause = ex.getCause();
+        if (cause instanceof SQLException sqlException) {
+            attachCause(sqlException, ex);
+            throw sqlException;
+        }
+        if (cause instanceof RuntimeException runtimeException) {
+            runtimeException.addSuppressed(ex);
+            throw runtimeException;
+        }
+        if (cause instanceof Error error) {
+            error.addSuppressed(ex);
+            throw error;
+        }
+        return new SQLException(INVOKE_FAILED, cause == null ? ex : cause);
+    }
+
+    private static void attachCause(SQLException sqlException, InvocationTargetException ex) {
+        if (sqlException.getCause() == null) {
+            sqlException.initCause(ex);
+            return;
+        }
+        sqlException.addSuppressed(ex);
     }
 }

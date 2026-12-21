@@ -1,1 +1,2 @@
-com.gameapi.shard.ShardDataSourceConfiguration
+com.gameapi.shard.UserDataSourceConfiguration
+com.gameapi.shard.WalletDataSourceConfiguration

@@ -2,11 +2,14 @@ package com.gameapi.shard;
 
 import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
 
-/**
- * Routes wallet connections to the physical primary selected by {@link WalletShardContext}.
- */
+/** 按 {@link WalletShardContext} 选择的物理主库路由钱包连接。 */
 public class WalletRoutingDataSource extends AbstractRoutingDataSource {
 
+    /**
+     * 返回当前查找键。
+     *
+     * @return 物理主库标识
+     */
     @Override
     protected Object determineCurrentLookupKey() {
         Long userId = WalletShardContext.userId();

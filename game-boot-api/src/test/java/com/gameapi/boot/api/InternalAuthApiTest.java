@@ -7,28 +7,41 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.gameapi.common.ApiCodes;
 import com.gameapi.common.AuthHeaders;
-import com.gameapi.common.HttpStatuses;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+/** 内部接口鉴权与路径绕过验收。 */
 @SpringBootTest
 @AutoConfigureMockMvc
 class InternalAuthApiTest {
 
+    /** INTERNAL_TOKEN。 */
     private static final String INTERNAL_TOKEN = "test-internal-token";
+
+    /** WRONG_TOKEN。 */
     private static final String WRONG_TOKEN = "wrong-internal-token";
+
+    /** INTERNAL_USERS。 */
     private static final String INTERNAL_USERS = "/internal/users";
+
+    /** ENCODED_INTERNAL_USERS。 */
     private static final String ENCODED_INTERNAL_USERS = "/%69nternal/users";
+
+    /** SEMICOLON_INTERNAL_USERS。 */
     private static final String SEMICOLON_INTERNAL_USERS = "/internal;/users";
+
+    /** DOUBLE_SLASH_INTERNAL_USERS。 */
     private static final String DOUBLE_SLASH_INTERNAL_USERS = "//internal/users";
 
+    /** mockMvc。 */
     @Autowired
     private MockMvc mockMvc;
 
@@ -57,8 +70,7 @@ class InternalAuthApiTest {
         assertUnauthorizedAndNotCreated(DOUBLE_SLASH_INTERNAL_USERS, null, "auth-double-slash-path-user");
     }
 
-    private void assertUnauthorizedAndNotCreated(String rawPath, String token, String loginName)
-            throws Exception {
+    private void assertUnauthorizedAndNotCreated(String rawPath, String token, String loginName) throws Exception {
         MockHttpServletRequestBuilder builder = post(INTERNAL_USERS)
                 .with(rawRequestUri(rawPath))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -68,14 +80,14 @@ class InternalAuthApiTest {
         }
         MvcResult rejected = mockMvc.perform(builder)
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(ApiCodes.UNAUTHORIZED))
+                .andExpect(jsonPath("$.code").value(ApiCodes.UNAUTHORIZED.name()))
                 .andReturn();
-        assertEquals(HttpStatuses.UNAUTHORIZED, rejected.getResponse().getStatus());
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), rejected.getResponse().getStatus());
         assertEquals(rawPath, rejected.getRequest().getRequestURI());
 
         mockMvc.perform(internalCreate(loginName))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(ApiCodes.OK));
+                .andExpect(jsonPath("$.code").value(ApiCodes.OK.name()));
     }
 
     private static RequestPostProcessor rawRequestUri(String rawPath) {

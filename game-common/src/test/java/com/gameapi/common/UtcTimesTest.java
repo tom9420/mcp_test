@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
+/** UTC+0 时间格式验收。 */
 class UtcTimesTest {
 
     @Test

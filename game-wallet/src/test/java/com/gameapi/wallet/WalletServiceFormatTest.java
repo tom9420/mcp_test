@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
+/** 钱包金额展示格式验收。 */
 class WalletServiceFormatTest {
 
     @Test

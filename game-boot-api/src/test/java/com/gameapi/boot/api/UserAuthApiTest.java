@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.gameapi.common.ApiCodes;
 import com.gameapi.common.AuthHeaders;
 import com.gameapi.common.ClientHeaders;
-import com.gameapi.common.HttpStatuses;
 import com.gameapi.user.AccessTokenService;
 import com.gameapi.user.PasswordHasher;
 import com.gameapi.user.UserAccountService;
@@ -21,29 +20,42 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+/** 内部建号、签发 Token 与登录态校验。 */
 @SpringBootTest
 @AutoConfigureMockMvc
 class UserAuthApiTest {
 
+    /** PASSWORD。 */
     private static final String PASSWORD = "Secret123";
+
+    /** INTERNAL_TOKEN。 */
     private static final String INTERNAL_TOKEN = "test-internal-token";
+
+    /** TOKEN_TTL_SECONDS。 */
     private static final long TOKEN_TTL_SECONDS = 60L;
+
+    /** EXPIRED_TTL_SECONDS。 */
     private static final long EXPIRED_TTL_SECONDS = -5L;
 
+    /** mockMvc。 */
     @Autowired
     private MockMvc mockMvc;
 
+    /** userAccountService。 */
     @Autowired
     private UserAccountService userAccountService;
 
+    /** passwordHasher。 */
     @Autowired
     private PasswordHasher passwordHasher;
 
+    /** accessTokenService。 */
     @Autowired
     private AccessTokenService accessTokenService;
 
@@ -54,10 +66,10 @@ class UserAuthApiTest {
         MvcResult result = mockMvc.perform(client(get("/api/auth/session"))
                         .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(ApiCodes.OK))
+                .andExpect(jsonPath("$.code").value(ApiCodes.OK.name()))
                 .andExpect(jsonPath("$.data.userId").value(userId))
                 .andReturn();
-        assertEquals(HttpStatuses.OK, result.getResponse().getStatus());
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
     }
 
     @Test
@@ -67,9 +79,9 @@ class UserAuthApiTest {
         MvcResult result = mockMvc.perform(client(get("/api/auth/session"))
                         .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(ApiCodes.TOKEN_EXPIRED))
+                .andExpect(jsonPath("$.code").value(ApiCodes.TOKEN_EXPIRED.name()))
                 .andReturn();
-        assertEquals(HttpStatuses.UNAUTHORIZED, result.getResponse().getStatus());
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), result.getResponse().getStatus());
     }
 
     @Test
@@ -103,9 +115,9 @@ class UserAuthApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"loginName\":\"no-token-user\"}"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(ApiCodes.UNAUTHORIZED))
+                .andExpect(jsonPath("$.code").value(ApiCodes.UNAUTHORIZED.name()))
                 .andReturn();
-        assertEquals(HttpStatuses.UNAUTHORIZED, rejected.getResponse().getStatus());
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), rejected.getResponse().getStatus());
     }
 
     private long createUser(String loginName, String password) throws Exception {
@@ -128,8 +140,7 @@ class UserAuthApiTest {
     }
 
     private static MockHttpServletRequestBuilder client(MockHttpServletRequestBuilder builder) {
-        return builder
-                .header(ClientHeaders.PLATFORM, "h5")
+        return builder.header(ClientHeaders.PLATFORM, "h5")
                 .header(ClientHeaders.APP_VERSION, "1.0.0")
                 .header(ClientHeaders.DEVICE_ID, "device-1");
     }
