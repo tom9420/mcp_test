@@ -1,0 +1,21 @@
+package com.gameapi.common;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+
+class UtcTimesTest {
+
+    @Test
+    void formatUsesUtcInstantWithZuluSuffix() {
+        Instant instant = Instant.parse("2026-12-21T08:54:00Z");
+        assertEquals("2026-12-21T08:54:00Z", UtcTimes.format(instant));
+    }
+
+    @Test
+    void nowIsoEndsWithZ() {
+        assertTrue(UtcTimes.nowIso().endsWith("Z"));
+    }
+}

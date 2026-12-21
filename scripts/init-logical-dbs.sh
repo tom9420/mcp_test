@@ -48,6 +48,7 @@ for shard in $(seq 0 63); do
      CREATE USER IF NOT EXISTS '${MYSQL_USER}'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
      GRANT ALL ON \`${db}\`.* TO '${MYSQL_USER}'@'%';"
   mysql_exec "$host" "$port" "$db" < "$ROOT/sql/mysql/V3__wallet_logical.sql"
+  mysql_exec "$host" "$port" "$db" < "$ROOT/sql/mysql/V4__wallet_preference.sql"
 done
 
 echo "initialized user_db, config_db, and wallet_00..wallet_63"

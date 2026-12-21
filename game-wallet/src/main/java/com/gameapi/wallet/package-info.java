@@ -1,2 +1,2 @@
-/** Scaffold placeholder for game-wallet. No business API in SCAFFOLD_ONLY. */
+/** Wallet accounts, summary, and currency switch. Seamless wallet callbacks are out of this batch. */
 package com.gameapi.wallet;

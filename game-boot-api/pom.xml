@@ -13,6 +13,18 @@
   <dependencies>
     <dependency>
       <groupId>com.gameapi</groupId>
+      <artifactId>game-common</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.gameapi</groupId>
+      <artifactId>game-user</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.gameapi</groupId>
+      <artifactId>game-wallet</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.gameapi</groupId>
       <artifactId>game-shard</artifactId>
     </dependency>
     <dependency>
@@ -26,6 +38,11 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc-test</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

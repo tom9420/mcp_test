@@ -15,6 +15,7 @@ for shard in $(seq 0 63); do
   db="$(printf 'wallet_%02d' "$shard")"
   read -r host port <<<"$(wallet_target "$shard")"
   if mysql_exec "$host" "$port" -N -e "SHOW DATABASES LIKE '${db}'" | grep -qx "$db"; then
+    mysql_exec "$host" "$port" "$db" < "$ROOT/sql/mysql/R4__wallet_preference.sql"
     mysql_exec "$host" "$port" "$db" < "$ROOT/sql/mysql/R3__wallet_logical.sql"
     mysql_exec "$host" "$port" -e "DROP DATABASE IF EXISTS \`${db}\`;"
   fi

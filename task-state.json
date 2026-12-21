@@ -1,9 +1,112 @@
 {
-  "task_id": "game-api-arch-100k",
+  "task_id": "b1-t01-t02-t10",
   "project_mode": "full_project",
-  "unlock_scope": "SCAFFOLD_ONLY",
-  "stage": "scaffold_only",
+  "unlock_scope": "BUSINESS_BATCH",
+  "stage": "coding",
   "approved": true,
   "db_type": "mysql",
-  "business_tasks": []
+  "batch": {
+    "approved_tasks": ["B1-T01", "B1-T02", "B1-T10"],
+    "time_budget_minutes": 60,
+    "started_at": "2026-12-21T09:11:07Z",
+    "elapsed_minutes": 8
+  },
+  "tasks": [
+    {
+      "task_id": "B1-T01",
+      "title": "通用 Header、统一 JSON 响应、UTC+0 时间约定",
+      "depends_on": [],
+      "estimated_minutes": 120,
+      "acceptance_criteria": [
+        "C 端缺平台/版本/设备 Header 时拒绝",
+        "平台只接受 h5/android/ios",
+        "接口时间字段为 UTC+0",
+        "文档给出 Header 最终名"
+      ],
+      "status": "PASSED",
+      "fix_round": 1,
+      "last_error_hash": "",
+      "checkpoint_commit": "34f4781c13eb26718e85c91dd03f28b8c168bf7b",
+      "wip_branch": "wip/b1-t01",
+      "changed_files": 20,
+      "evidence": [
+        "mvn -DskipTests=false test => exit 0",
+        "checkstyle -c config/checkstyle/checkstyle.xml => exit 0",
+        "pmd check -d . -R category/java/bestpractices.xml,category/java/errorprone.xml,category/java/security.xml -f text => exit 0",
+        "gitleaks detect --source . --no-git -v => exit 0",
+        "trivy fs --severity HIGH,CRITICAL --exit-code 1 --skip-db-update . => exit 0",
+        "regression mvn -DskipTests=false test => exit 0",
+        "acceptance mvn -DskipTests=false -pl game-common,game-boot-api -am test => exit 0; ClientHeaderAndUtcTest covers missing headers, platform allow-list, UTC Z timestamps",
+        "README.md documents X-Client-Platform / X-App-Version / X-Device-Id"
+      ]
+    },
+    {
+      "task_id": "B1-T02",
+      "title": "用户库、登录态与密码哈希存储",
+      "depends_on": ["B1-T01"],
+      "estimated_minutes": 180,
+      "acceptance_criteria": [
+        "能创建用户并签发/校验 token",
+        "过期 token 不能访问需登录接口",
+        "密码只存慢哈希",
+        "本任务可用内部造数验收，不依赖完整注册接口"
+      ],
+      "status": "PASSED",
+      "fix_round": 2,
+      "last_error_hash": "",
+      "checkpoint_commit": "40781fb4bfdd944c83d33d91195176b472ac0bfe",
+      "wip_branch": "wip/b1-t02",
+      "changed_files": 22,
+      "evidence": [
+        "mvn -DskipTests=false test => exit 0",
+        "checkstyle -c config/checkstyle/checkstyle.xml => exit 0",
+        "pmd check -d . -R category/java/bestpractices.xml,category/java/errorprone.xml,category/java/security.xml -f text => exit 0",
+        "gitleaks detect --source . --no-git -v => exit 0",
+        "trivy fs --severity HIGH,CRITICAL --exit-code 1 --skip-db-update . => exit 0",
+        "regression mvn -DskipTests=false test => exit 0; ClientHeaderAndUtcTest still 8 tests",
+        "acceptance mvn -DskipTests=false -pl game-user,game-boot-api -am test => exit 0; UserAuthApiTest covers create/issue/validate, expired token 401, argon2id storage"
+      ]
+    },
+    {
+      "task_id": "B1-T10",
+      "title": "钱包账户、余额摘要、币种切换",
+      "depends_on": ["B1-T02"],
+      "estimated_minutes": 240,
+      "acceptance_criteria": [
+        "新用户 GC/SC/Locked SC 为 0",
+        "GC 整数、SC 两位",
+        "切换币种不发生兑换",
+        "摘要失败不清零",
+        "可用内部开户验收"
+      ],
+      "status": "PASSED",
+      "fix_round": 1,
+      "last_error_hash": "",
+      "checkpoint_commit": "96f32e699fabfca95110af72f9665a0f0fa8113e",
+      "wip_branch": "wip/b1-t10",
+      "changed_files": 22,
+      "evidence": [
+        "mvn -DskipTests=false test => exit 0",
+        "checkstyle -c config/checkstyle/checkstyle.xml => exit 0",
+        "pmd check -d . -R category/java/bestpractices.xml,category/java/errorprone.xml,category/java/security.xml -f text => exit 0",
+        "gitleaks detect --source . --no-git -v => exit 0",
+        "trivy fs --severity HIGH,CRITICAL --exit-code 1 --skip-db-update . => exit 0",
+        "regression mvn -DskipTests=false test => exit 0; ClientHeaderAndUtcTest and UserAuthApiTest still pass",
+        "acceptance mvn -DskipTests=false -pl game-wallet,game-boot-api -am test => exit 0; WalletApiTest covers zero balances, GC integer / SC two decimals, switch without conversion, summary failure without zeroing",
+        "MySQL V4/R4 smoke on wallet_00 => exit 0"
+      ]
+    }
+  ],
+  "status_enum": ["PENDING", "RUNNING", "PASSED", "BLOCKED", "BLOCKED_BY_DEP"],
+  "decisions": {
+    "headers": {
+      "platform": "X-Client-Platform",
+      "app_version": "X-App-Version",
+      "device_id": "X-Device-Id",
+      "platform_values": ["h5", "android", "ios"]
+    },
+    "business_timezone": "UTC+0",
+    "kyc_hard_check_enabled": false,
+    "seamless_wallet_this_round": false
+  }
 }

@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: game-api
+  jackson:
+    time-zone: UTC
   autoconfigure:
     exclude:
       - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
@@ -15,10 +17,18 @@ management:
         include: health,info
 
 game:
+  user:
+    store: jdbc
+  auth:
+    token-secret: ${GAME_AUTH_TOKEN_SECRET:}
+    token-ttl-seconds: 7200
+  kyc:
+    hard-check-enabled: false
   user-db:
     # jdbc-url / username / password come from GAME_USER_DB_* environment variables.
     maximum-pool-size: 16
   wallet:
+    store: jdbc
     # Hikari maximumPoolSize. First period default is 48 and must stay in 32-64.
     # After scaling to 16 physical primaries, tune this back to 8-10.
     maximum-pool-size: 48

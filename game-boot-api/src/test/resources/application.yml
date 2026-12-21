@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: game-api
+  jackson:
+    time-zone: UTC
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+
+game:
+  user:
+    store: memory
+  auth:
+    token-secret: test-only-hmac-secret-not-for-prod
+    token-ttl-seconds: 7200
+  kyc:
+    hard-check-enabled: false
+  wallet:
+    store: memory

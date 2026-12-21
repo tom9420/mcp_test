@@ -1,0 +1,68 @@
+package com.gameapi.boot.api.web;
+
+import com.gameapi.common.ApiCodes;
+import com.gameapi.common.ApiResponse;
+import com.gameapi.common.ClientHeaders;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Rejects C-end {@code /api/**} calls that omit required client headers.
+ */
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE + 10)
+public class ClientHeaderFilter extends OncePerRequestFilter {
+
+    private final JsonMapper jsonMapper;
+
+    public ClientHeaderFilter(JsonMapper jsonMapper) {
+        this.jsonMapper = jsonMapper;
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return path == null || !path.startsWith("/api/");
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+            FilterChain filterChain) throws ServletException, IOException {
+        String platform = request.getHeader(ClientHeaders.PLATFORM);
+        String appVersion = request.getHeader(ClientHeaders.APP_VERSION);
+        String deviceId = request.getHeader(ClientHeaders.DEVICE_ID);
+        if (isBlank(platform) || isBlank(appVersion) || isBlank(deviceId)) {
+            write(response, HttpServletResponse.SC_BAD_REQUEST, ApiCodes.MISSING_CLIENT_HEADER,
+                    "X-Client-Platform, X-App-Version and X-Device-Id are required");
+            return;
+        }
+        if (!ClientHeaders.isAllowedPlatform(platform)) {
+            write(response, HttpServletResponse.SC_BAD_REQUEST, ApiCodes.INVALID_PLATFORM,
+                    "X-Client-Platform must be h5, android or ios");
+            return;
+        }
+        filterChain.doFilter(request, response);
+    }
+
+    private void write(HttpServletResponse response, int status, String code, String message)
+            throws IOException {
+        response.setStatus(status);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        jsonMapper.writeValue(response.getOutputStream(), ApiResponse.error(code, message));
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
+    }
+}
