@@ -6,6 +6,8 @@ Current unlock scope: `BUSINESS_BATCH` for `B1-T01`, `B1-T02`, `B1-T10`. Seamles
 
 ## C-end headers and time
 
+Internal `/internal/**` requests must send `X-Internal-Token` matching `GAME_INTERNAL_TOKEN`. Missing or wrong tokens are rejected. Non-test startup fails if `GAME_AUTH_TOKEN_SECRET` or `GAME_INTERNAL_TOKEN` is blank.
+
 All `/api/**` requests must send:
 
 | Header | Required | Values |

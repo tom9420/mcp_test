@@ -5,6 +5,8 @@ package com.gameapi.wallet;
  */
 public final class KycHardCheck {
 
+    public static final String STATUS_NONE = "NONE";
+
     private final boolean enabled;
 
     public KycHardCheck(boolean enabled) {
@@ -16,6 +18,6 @@ public final class KycHardCheck {
     }
 
     public String statusForDisplay() {
-        return "NONE";
+        return STATUS_NONE;
     }
 }

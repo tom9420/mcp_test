@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gameapi.wallet.mapper.WalletPreferenceMapper">
+  <insert id="upsertDefaultPreference">
+    INSERT INTO wallet_preference (user_id, current_currency, updated_at)
+    VALUES (#{userId}, #{currency}, #{now})
+    ON DUPLICATE KEY UPDATE user_id = user_id
+  </insert>
+  <update id="updateCurrency">
+    UPDATE wallet_preference
+    SET current_currency = #{currency}, updated_at = #{now}
+    WHERE user_id = #{userId}
+  </update>
+</mapper>

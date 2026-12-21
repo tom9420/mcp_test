@@ -15,4 +15,21 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Test
-        run: mvn -q test
+        run: mvn -q -DskipTests=false test
+      - name: Install reactor artifacts for plugin goals
+        run: mvn -q -DskipTests -Dcheckstyle.skip=true -Dpmd.skip=true install
+      - name: Checkstyle (custom config/checkstyle/checkstyle.xml)
+        run: mvn -q checkstyle:check
+      - name: PMD (custom config/pmd/pmd-ruleset.xml)
+        run: mvn -q pmd:check
+      - name: Java redlines
+        run: bash scripts/check-java-redlines.sh
+      - name: Install Gitleaks and Trivy
+        run: |
+          curl -sfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.2/gitleaks_8.24.2_linux_x64.tar.gz | tar -xz -C /tmp gitleaks
+          sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+      - name: Gitleaks
+        run: gitleaks detect --source . --no-git -v
+      - name: Trivy
+        run: trivy fs --severity HIGH,CRITICAL --exit-code 1 .

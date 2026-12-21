@@ -1,20 +1,24 @@
 package com.gameapi.user;
 
-import javax.sql.DataSource;
+import com.gameapi.user.mapper.UserAccountMapper;
+import com.gameapi.user.mapper.UserCredentialMapper;
+import com.gameapi.user.mapper.UserProfileMapper;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Wires user store, password hasher, and token service.
  */
 @Configuration
 public class UserModuleConfiguration {
+
+    private static final String STORE_MEMORY = "memory";
+    private static final String STORE_JDBC = "jdbc";
 
     @Bean
     public PasswordHasher passwordHasher() {
@@ -26,29 +30,43 @@ public class UserModuleConfiguration {
             @Value("${game.auth.token-secret:}") String secret,
             @Value("${game.auth.token-ttl-seconds:7200}") long ttlSeconds) {
         if (secret == null || secret.isBlank()) {
-            return new AccessTokenService("dev-only-change-me", ttlSeconds);
+            throw new IllegalStateException("game.auth.token-secret is required");
         }
         return new AccessTokenService(secret, ttlSeconds);
     }
 
     @Bean
-    @ConditionalOnProperty(prefix = "game.user", name = "store", havingValue = "memory")
-    public UserStore inMemoryUserStore() {
-        return new InMemoryUserStore();
+    public SnowflakeIdGenerator snowflakeIdGenerator(
+            @Value("${game.user.id-worker-id:1}") long workerId) {
+        return new SnowflakeIdGenerator(workerId);
     }
 
     @Bean
-    @ConditionalOnBean(name = "userDataSource")
-    @ConditionalOnProperty(prefix = "game.user", name = "store", havingValue = "jdbc", matchIfMissing = true)
-    public UserStore jdbcUserStore(@Qualifier("userDataSource") DataSource userDataSource) {
-        return new JdbcUserStore(new JdbcTemplate(userDataSource));
-    }
-
-    @Bean
-    @ConditionalOnProperty(prefix = "game.user", name = "store", havingValue = "jdbc", matchIfMissing = true)
-    @ConditionalOnMissingBean(UserStore.class)
-    public UserStore fallbackMemoryUserStore() {
-        return new InMemoryUserStore();
+    public UserStore userStore(
+            @Value("${game.user.store:jdbc}") String store,
+            @Value("${game.runtime.allow-memory-store:false}") boolean allowMemoryStore,
+            ObjectProvider<UserAccountMapper> accountMapper,
+            ObjectProvider<UserProfileMapper> profileMapper,
+            ObjectProvider<UserCredentialMapper> credentialMapper,
+            @Qualifier("userTransactionTemplate") ObjectProvider<TransactionTemplate> userTransactionTemplate,
+            SnowflakeIdGenerator snowflakeIdGenerator) {
+        if (STORE_MEMORY.equals(store)) {
+            if (!allowMemoryStore) {
+                throw new IllegalStateException("memory user store is forbidden outside tests");
+            }
+            return new InMemoryUserStore();
+        }
+        if (!STORE_JDBC.equals(store)) {
+            throw new IllegalStateException("game.user.store must be jdbc or memory");
+        }
+        UserAccountMapper accounts = accountMapper.getIfAvailable();
+        UserProfileMapper profiles = profileMapper.getIfAvailable();
+        UserCredentialMapper credentials = credentialMapper.getIfAvailable();
+        TransactionTemplate tx = userTransactionTemplate.getIfAvailable();
+        if (accounts == null || profiles == null || credentials == null || tx == null) {
+            throw new IllegalStateException("jdbc user store requires user datasource and mappers");
+        }
+        return new PlusUserStore(accounts, profiles, credentials, tx, snowflakeIdGenerator);
     }
 
     @Bean

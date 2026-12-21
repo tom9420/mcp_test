@@ -8,7 +8,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.gameapi.common.ApiCodes;
+import com.gameapi.common.ApiFields;
 import com.gameapi.common.ClientHeaders;
+import com.gameapi.common.HttpStatuses;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,7 +38,7 @@ class ClientHeaderAndUtcTest {
                 .andExpect(jsonPath(CODE_PATH, is(ApiCodes.MISSING_CLIENT_HEADER)))
                 .andExpect(jsonPath("$.serverTime", endsWith("Z")))
                 .andReturn();
-        assertEquals(400, result.getResponse().getStatus());
+        assertEquals(HttpStatuses.BAD_REQUEST, result.getResponse().getStatus());
     }
 
     @Test
@@ -47,7 +49,7 @@ class ClientHeaderAndUtcTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath(CODE_PATH, is(ApiCodes.MISSING_CLIENT_HEADER)))
                 .andReturn();
-        assertEquals(400, result.getResponse().getStatus());
+        assertEquals(HttpStatuses.BAD_REQUEST, result.getResponse().getStatus());
     }
 
     @Test
@@ -58,7 +60,7 @@ class ClientHeaderAndUtcTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath(CODE_PATH, is(ApiCodes.MISSING_CLIENT_HEADER)))
                 .andReturn();
-        assertEquals(400, result.getResponse().getStatus());
+        assertEquals(HttpStatuses.BAD_REQUEST, result.getResponse().getStatus());
     }
 
     @Test
@@ -67,7 +69,7 @@ class ClientHeaderAndUtcTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath(CODE_PATH, is(ApiCodes.INVALID_PLATFORM)))
                 .andReturn();
-        assertEquals(400, result.getResponse().getStatus());
+        assertEquals(HttpStatuses.BAD_REQUEST, result.getResponse().getStatus());
     }
 
     @Test
@@ -75,11 +77,11 @@ class ClientHeaderAndUtcTest {
         MvcResult result = mockMvc.perform(clientHeaders(get(TIME_PATH), "h5"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(CODE_PATH, is(ApiCodes.OK)))
-                .andExpect(jsonPath("$.data.timezone", is("UTC+0")))
+                .andExpect(jsonPath("$.data.timezone", is(ApiFields.TIMEZONE_UTC0)))
                 .andExpect(jsonPath("$.data.serverTime", endsWith("Z")))
                 .andExpect(jsonPath("$.serverTime", endsWith("Z")))
                 .andReturn();
-        assertEquals(200, result.getResponse().getStatus());
+        assertEquals(HttpStatuses.OK, result.getResponse().getStatus());
     }
 
     @Test
@@ -87,7 +89,7 @@ class ClientHeaderAndUtcTest {
         MvcResult result = mockMvc.perform(clientHeaders(get(TIME_PATH), "android"))
                 .andExpect(status().isOk())
                 .andReturn();
-        assertEquals(200, result.getResponse().getStatus());
+        assertEquals(HttpStatuses.OK, result.getResponse().getStatus());
     }
 
     @Test
@@ -95,7 +97,7 @@ class ClientHeaderAndUtcTest {
         MvcResult result = mockMvc.perform(clientHeaders(get(TIME_PATH), "ios"))
                 .andExpect(status().isOk())
                 .andReturn();
-        assertEquals(200, result.getResponse().getStatus());
+        assertEquals(HttpStatuses.OK, result.getResponse().getStatus());
     }
 
     @Test
@@ -103,7 +105,7 @@ class ClientHeaderAndUtcTest {
         MvcResult result = mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
                 .andReturn();
-        assertEquals(200, result.getResponse().getStatus());
+        assertEquals(HttpStatuses.OK, result.getResponse().getStatus());
     }
 
     private static MockHttpServletRequestBuilder clientHeaders(

@@ -10,6 +10,7 @@ import javax.sql.DataSource;
 
 /**
  * Rejects {@link Connection#setCatalog(String)} so pooled connections cannot switch schemas.
+ * REDLINE-ALLOW: shard infrastructure JDBC wrapper, not a business/DAO store.
  */
 public final class CatalogGuardDataSource implements DataSource {
 

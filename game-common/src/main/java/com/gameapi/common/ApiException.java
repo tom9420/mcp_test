@@ -1,8 +1,11 @@
 package com.gameapi.common;
 
+import lombok.Getter;
+
 /**
  * Business failure that maps to the unified JSON envelope.
  */
+@Getter
 public class ApiException extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
@@ -14,13 +17,5 @@ public class ApiException extends RuntimeException {
         super(message);
         this.code = code;
         this.httpStatus = httpStatus;
-    }
-
-    public String getCode() {
-        return code;
-    }
-
-    public int getHttpStatus() {
-        return httpStatus;
     }
 }

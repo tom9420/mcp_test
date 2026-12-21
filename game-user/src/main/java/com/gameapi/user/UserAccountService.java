@@ -2,6 +2,8 @@ package com.gameapi.user;
 
 import com.gameapi.common.ApiCodes;
 import com.gameapi.common.ApiException;
+import com.gameapi.common.ApiFields;
+import com.gameapi.common.HttpStatuses;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -23,7 +25,7 @@ public class UserAccountService {
 
     public Map<String, Object> createInternal(String loginName, String password) {
         if (loginName == null || loginName.isBlank()) {
-            throw new ApiException(ApiCodes.BAD_REQUEST, "loginName is required", 400);
+            throw new ApiException(ApiCodes.BAD_REQUEST, "loginName is required", HttpStatuses.BAD_REQUEST);
         }
         String hash = null;
         if (password != null && !password.isBlank()) {
@@ -31,28 +33,28 @@ public class UserAccountService {
         }
         UserRecord created = userStore.create(loginName.trim(), hash);
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("userId", created.getUserId());
-        data.put("loginName", created.getLoginName());
-        data.put("passwordSet", hash != null);
+        data.put(ApiFields.USER_ID, created.getUserId());
+        data.put(ApiFields.LOGIN_NAME, created.getLoginName());
+        data.put(ApiFields.PASSWORD_SET, hash != null);
         return data;
     }
 
     public Map<String, Object> issueToken(long userId, Long ttlSeconds) {
         userStore.findById(userId).orElseThrow(
-                () -> new ApiException(ApiCodes.BAD_REQUEST, "user not found", 400));
+                () -> new ApiException(ApiCodes.BAD_REQUEST, "user not found", HttpStatuses.BAD_REQUEST));
         String token = ttlSeconds == null
                 ? accessTokenService.issue(userId)
                 : accessTokenService.issue(userId, ttlSeconds);
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("userId", userId);
-        data.put("token", token);
+        data.put(ApiFields.USER_ID, userId);
+        data.put(ApiFields.TOKEN, token);
         return data;
     }
 
     public long validateToken(String token) {
         long userId = accessTokenService.validate(token);
         userStore.findById(userId).orElseThrow(
-                () -> new ApiException(ApiCodes.UNAUTHORIZED, "user not found", 401));
+                () -> new ApiException(ApiCodes.UNAUTHORIZED, "user not found", HttpStatuses.UNAUTHORIZED));
         return userId;
     }
 

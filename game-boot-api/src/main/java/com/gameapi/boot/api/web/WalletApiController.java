@@ -2,7 +2,10 @@ package com.gameapi.boot.api.web;
 
 import com.gameapi.common.ApiCodes;
 import com.gameapi.common.ApiException;
+import com.gameapi.common.ApiFields;
 import com.gameapi.common.ApiResponse;
+import com.gameapi.common.AuthHeaders;
+import com.gameapi.common.HttpStatuses;
 import com.gameapi.user.UserAccountService;
 import com.gameapi.wallet.WalletService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,7 +31,7 @@ public class WalletApiController {
 
     @PostMapping("/internal/wallet/open")
     public ApiResponse<Map<String, Object>> open(@RequestBody Map<String, Object> body) {
-        long userId = Long.parseLong(String.valueOf(body.get("userId")));
+        long userId = Long.parseLong(String.valueOf(body.get(ApiFields.USER_ID)));
         return ApiResponse.ok(walletService.openInternal(userId));
     }
 
@@ -40,14 +43,14 @@ public class WalletApiController {
     @PostMapping("/api/wallet/switch-currency")
     public ApiResponse<Map<String, Object>> switchCurrency(
             HttpServletRequest request, @RequestBody Map<String, String> body) {
-        return ApiResponse.ok(walletService.switchCurrency(requireUser(request), body.get("currency")));
+        return ApiResponse.ok(walletService.switchCurrency(requireUser(request), body.get(ApiFields.CURRENCY)));
     }
 
     private long requireUser(HttpServletRequest request) {
-        String header = request.getHeader("Authorization");
-        if (header == null || !header.startsWith("Bearer ")) {
-            throw new ApiException(ApiCodes.UNAUTHORIZED, "missing token", 401);
+        String header = request.getHeader(AuthHeaders.AUTHORIZATION);
+        if (header == null || !header.startsWith(AuthHeaders.BEARER_PREFIX)) {
+            throw new ApiException(ApiCodes.UNAUTHORIZED, "missing token", HttpStatuses.UNAUTHORIZED);
         }
-        return userAccountService.validateToken(header.substring("Bearer ".length()).trim());
+        return userAccountService.validateToken(header.substring(AuthHeaders.BEARER_PREFIX.length()).trim());
     }
 }
