@@ -16,20 +16,11 @@ management:
 
 game:
   user-db:
-    jdbc-url: jdbc:mysql://127.0.0.1:3306/user_db?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8mb4
-    username: game
-    password: change-me
+    # jdbc-url / username / password come from GAME_USER_DB_* environment variables.
     maximum-pool-size: 16
   wallet:
     # Hikari maximumPoolSize. First period default is 48 and must stay in 32-64.
     # After scaling to 16 physical primaries, tune this back to 8-10.
     maximum-pool-size: 48
     connection-timeout-ms: 8
-    primary0:
-      jdbc-url: jdbc:mysql://127.0.0.1:3306/?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8mb4
-      username: game
-      password: change-me
-    primary1:
-      jdbc-url: jdbc:mysql://127.0.0.1:3307/?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8mb4
-      username: game
-      password: change-me
+    # primary0/primary1 jdbc-url, username, password come from GAME_WALLET_PRIMARY*_ env vars.

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Create wallet_00..wallet_63 and apply logical DDL.
-# DDL session may select a schema; application pools must still use wallet_xx.table prefixes.
+# Apply wallet logical DDL. Prefer scripts/init-logical-dbs.sh for the 64-db first-period layout.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-MYSQL_HOST="${MYSQL_HOST:-127.0.0.1}"
-MYSQL_PORT="${MYSQL_PORT:-3306}"
-MYSQL_USER="${MYSQL_USER:-game}"
-MYSQL_PWD="${MYSQL_PWD:-change-me}"
+# shellcheck source=lib-mysql.sh
+source "$ROOT/scripts/lib-mysql.sh"
+
+require_mysql_env
 START="${START:-0}"
 END="${END:-63}"
 
-for i in $(seq -w "$START" "$END"); do
-  db="wallet_${i}"
-  mysql -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" -p"$MYSQL_PWD" \
-    -e "CREATE DATABASE IF NOT EXISTS \`${db}\` DEFAULT CHARACTER SET utf8mb4;"
-  mysql -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" -p"$MYSQL_PWD" "$db" \
-    < "$ROOT/sql/mysql/V3__wallet_logical.sql"
+for shard in $(seq "$START" "$END"); do
+  db="$(printf 'wallet_%02d' "$shard")"
+  read -r host port <<<"$(wallet_target "$shard")"
+  wait_mysql "$host" "$port"
+  mysql_exec "$host" "$port" -e \
+    "CREATE DATABASE IF NOT EXISTS \`${db}\` DEFAULT CHARACTER SET utf8mb4;"
+  mysql_exec "$host" "$port" "$db" < "$ROOT/sql/mysql/V3__wallet_logical.sql"
 done
