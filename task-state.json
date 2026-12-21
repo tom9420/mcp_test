@@ -9,7 +9,7 @@
     "approved_tasks": ["B1-T01", "B1-T02", "B1-T10"],
     "time_budget_minutes": 60,
     "started_at": "2026-12-21T09:11:07Z",
-    "elapsed_minutes": 2
+    "elapsed_minutes": 6
   },
   "tasks": [
     {
@@ -51,13 +51,21 @@
         "密码只存慢哈希",
         "本任务可用内部造数验收，不依赖完整注册接口"
       ],
-      "status": "PENDING",
-      "fix_round": 0,
+      "status": "PASSED",
+      "fix_round": 2,
       "last_error_hash": "",
       "checkpoint_commit": "",
       "wip_branch": "wip/b1-t02",
-      "changed_files": 0,
-      "evidence": []
+      "changed_files": 22,
+      "evidence": [
+        "mvn -DskipTests=false test => exit 0",
+        "checkstyle -c config/checkstyle/checkstyle.xml => exit 0",
+        "pmd check -d . -R category/java/bestpractices.xml,category/java/errorprone.xml,category/java/security.xml -f text => exit 0",
+        "gitleaks detect --source . --no-git -v => exit 0",
+        "trivy fs --severity HIGH,CRITICAL --exit-code 1 --skip-db-update . => exit 0",
+        "regression mvn -DskipTests=false test => exit 0; ClientHeaderAndUtcTest still 8 tests",
+        "acceptance mvn -DskipTests=false -pl game-user,game-boot-api -am test => exit 0; UserAuthApiTest covers create/issue/validate, expired token 401, argon2id storage"
+      ]
     },
     {
       "task_id": "B1-T10",

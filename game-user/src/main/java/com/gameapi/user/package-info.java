@@ -1,2 +1,2 @@
-/** Scaffold placeholder for game-user. No business API in SCAFFOLD_ONLY. */
+/** User accounts, credentials, and access tokens. Registration APIs are out of this batch. */
 package com.gameapi.user;

@@ -17,6 +17,10 @@
     </dependency>
     <dependency>
       <groupId>com.gameapi</groupId>
+      <artifactId>game-user</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.gameapi</groupId>
       <artifactId>game-shard</artifactId>
     </dependency>
     <dependency>
