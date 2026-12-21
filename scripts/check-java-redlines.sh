@@ -47,6 +47,15 @@ forbid_gate_flag() {
   fi
 }
 
+print_grep() {
+  local status=0
+  grep "$@" || status=$?
+  if [[ "$status" -gt 1 ]]; then
+    return "$status"
+  fi
+  return 0
+}
+
 require_gate_flag "$ROOT/config/checkstyle/checkstyle.xml" \
   'ignoreNumbers" value="-1, 0, 1"' \
   "MagicNumber ignoreNumbers must stay -1, 0, 1"
@@ -75,6 +84,26 @@ forbid_gate_flag "$ROOT/config/pmd/pmd-ruleset.xml" \
   'failOnViolation>false' \
   "PMD must fail on violation"
 
+forbid_or_true() {
+  local file="$1"
+  if [[ ! -f "$file" ]]; then
+    report "missing gate file $file"
+    return
+  fi
+  if grep -qE '\|\|[[:space:]]*true' "$file"; then
+    report "gate weakening or-true short-circuit in ${file#"$ROOT"/}"
+    print_grep -nE '\|\|[[:space:]]*true' "$file"
+  fi
+}
+
+forbid_or_true "$ROOT/config/checkstyle/checkstyle.xml"
+forbid_or_true "$ROOT/config/pmd/pmd-ruleset.xml"
+forbid_or_true "$ROOT/.github/workflows/ci.yml"
+forbid_or_true "$ROOT/scripts/check-java-redlines.sh"
+while IFS= read -r pom_file; do
+  forbid_or_true "$pom_file"
+done < <(find "$ROOT" -name 'pom.xml' -not -path '*/target/*')
+
 while IFS= read -r file; do
   rel="${file#"$ROOT"/}"
   if grep -q 'REDLINE-ALLOW' "$file" && ! is_allowlisted "$file"; then
@@ -85,18 +114,18 @@ while IFS= read -r file; do
   fi
   if grep -nE 'JdbcTemplate|NamedParameterJdbcTemplate|java\.sql\.(Connection|DriverManager|PreparedStatement|Statement)|DriverManager|PreparedStatement' "$file" >/dev/null; then
     report "bare JDBC or JdbcTemplate in $file"
-    grep -nE 'JdbcTemplate|NamedParameterJdbcTemplate|java\.sql\.(Connection|DriverManager|PreparedStatement|Statement)|DriverManager|PreparedStatement' "$file" || true
+    print_grep -nE 'JdbcTemplate|NamedParameterJdbcTemplate|java\.sql\.(Connection|DriverManager|PreparedStatement|Statement)|DriverManager|PreparedStatement' "$file"
   fi
   if grep -nE 'import[[:space:]]+java\.sql\.' "$file" >/dev/null; then
     report "java.sql import outside allowlist in $file"
-    grep -nE 'import[[:space:]]+java\.sql\.' "$file" || true
+    print_grep -nE 'import[[:space:]]+java\.sql\.' "$file"
   fi
 done < <(scan_java_main)
 
 while IFS= read -r file; do
   if grep -nE '@SuppressWarnings|CHECKSTYLE:OFF|NOPMD' "$file" >/dev/null; then
     report "suppression is forbidden in $file"
-    grep -nE '@SuppressWarnings|CHECKSTYLE:OFF|NOPMD' "$file" || true
+    print_grep -nE '@SuppressWarnings|CHECKSTYLE:OFF|NOPMD' "$file"
   fi
   if grep -nE 'getRequestURI\(\)' "$file" >/dev/null && grep -nE '\.startsWith\(' "$file" >/dev/null; then
     report "raw getRequestURI startsWith match in $file"
@@ -105,19 +134,130 @@ done < <(scan_java_all)
 
 python3 - "$ROOT" "$ALLOWLIST" <<'PY'
 import os, re, sys
+
 root, allowlist_path = sys.argv[1], sys.argv[2]
 allow = set()
 if os.path.isfile(allowlist_path):
     allow = {line.strip() for line in open(allowlist_path, encoding="utf-8") if line.strip()}
-model_suffixes = (
+
+MODEL_SUFFIXES = (
     "Dto.java", "DTO.java", "Vo.java", "VO.java", "Entity.java", "View.java",
     "Record.java", "Snapshot.java", "Properties.java", "Row.java",
+    "Request.java", "Response.java",
 )
-model_names = {"ApiResponse.java", "ApiException.java"}
-getter = re.compile(
-    r"(public|protected)\s+[\w.<>, ?\[\]]+\s+(get|set|is)[A-Z]\w*\s*\(",
-    re.MULTILINE,
+MODEL_NAMES = {"ApiResponse.java", "ApiException.java"}
+MODEL_PATH_MARKERS = ("/entity/", "/dto/", "/vo/", "/view/", "/model/")
+LOMBOK_MODEL = re.compile(r"@(Getter|Setter|Data|Value|Builder)\b")
+TYPE_DECL = re.compile(
+    r"\b(?:(public|protected|private)\s+)?(?:static\s+)?(?:final\s+)?(class|record|interface|enum)\s+(\w+)"
 )
+SPRING_STEREOTYPE = re.compile(
+    r"@(Service|Component|Configuration|RestController|Controller|Repository|Mapper|SpringBootApplication)\b"
+)
+ACCESSOR = re.compile(
+    r"(public|protected)\s+(?!static\b)(?:final\s+)?(?:<[^>]+>\s+)?"
+    r"(?:[\w.<>,?\[\]]+\s+)+(get|set|is)[A-Z]\w*\s*\("
+)
+INSTANCE_FIELD = re.compile(
+    r"(private|protected|public)\s+(?!static\b)(?:final\s+)?(?:transient\s+)?(?:volatile\s+)?"
+    r"(?:[\w.<>,?\[\]]+\s+)+\w+\s*[;=]"
+)
+METHOD_DECL = re.compile(
+    r"(public|protected)\s+(static\s+)?(?:final\s+)?(?:<[^>]+>\s+)?"
+    r"(?:[\w.<>,?\[\]]+\s+)+(\w+)\s*\("
+)
+OBJECT_METHODS = {"equals", "hashCode", "toString", "canEqual"}
+
+
+def strip_comments(text):
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        if text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        if text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+            continue
+        if text[i] in ('"', "'"):
+            quote = text[i]
+            out.append(quote)
+            i += 1
+            while i < n:
+                out.append(text[i])
+                if text[i] == "\\":
+                    if i + 1 < n:
+                        out.append(text[i + 1])
+                        i += 2
+                        continue
+                if text[i] == quote:
+                    i += 1
+                    break
+                i += 1
+            continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def flatten(text):
+    return re.sub(r"\s+", " ", strip_comments(text))
+
+
+def class_names(text):
+    return [match.group(3) for match in TYPE_DECL.finditer(strip_comments(text))]
+
+
+def is_named_or_packaged_model(name, rel, text):
+    if name.endswith(MODEL_SUFFIXES) or name in MODEL_NAMES:
+        return True
+    if any(marker in rel for marker in MODEL_PATH_MARKERS):
+        return True
+    if LOMBOK_MODEL.search(text) is not None:
+        return True
+    if "@ConfigurationProperties" in text:
+        return True
+    if re.search(r"\brecord\s+\w+", text) is not None:
+        return True
+    nested = class_names(text)
+    for nested_name in nested:
+        if nested_name.endswith(tuple(suffix[:-5] for suffix in MODEL_SUFFIXES)):
+            return True
+    return False
+
+
+def is_data_carrier(text):
+    stripped = strip_comments(text)
+    if SPRING_STEREOTYPE.search(stripped):
+        return False
+    if re.search(r"\b(interface|enum)\s+\w+", stripped) and not re.search(r"\b(class|record)\s+\w+", stripped):
+        return False
+    if "extends OncePerRequestFilter" in stripped or "implements Filter" in stripped:
+        return False
+    flat = flatten(text)
+    if INSTANCE_FIELD.search(flat) is None:
+        return False
+    names = set(class_names(text))
+    has_accessor = False
+    for match in METHOD_DECL.finditer(flat):
+        is_static = match.group(2) is not None
+        method_name = match.group(3)
+        if is_static or method_name in names or method_name in OBJECT_METHODS:
+            continue
+        if re.match(r"(get|set|is)[A-Z]", method_name):
+            has_accessor = True
+            continue
+        return False
+    return has_accessor
+
+
+def is_model(name, rel, text):
+    return is_named_or_packaged_model(name, rel, text) or is_data_carrier(text)
+
+
 fail = False
 for dirpath, _, filenames in os.walk(root):
     norm = dirpath.replace("\\", "/")
@@ -128,20 +268,13 @@ for dirpath, _, filenames in os.walk(root):
             continue
         path = os.path.join(dirpath, name)
         rel = os.path.relpath(path, root).replace("\\", "/")
-        if rel in allow:
-            continue
         text = open(path, encoding="utf-8").read()
-        is_model = (
-            name.endswith(model_suffixes)
-            or name in model_names
-            or "/entity/" in rel
-            or "/dto/" in rel
-            or "/vo/" in rel
-            or re.search(r"@(Getter|Setter|Data)\b", text) is not None
-        )
-        if not is_model:
+        model = is_model(name, rel, text)
+        if not model:
             continue
-        if getter.search(text):
+        # Allowlist only exempts JDBC wrappers. Model getters stay in scope even if listed.
+        flat = flatten(text)
+        if ACCESSOR.search(flat):
             print(f"REDLINE: hand-written getter/setter in {path}")
             fail = True
 sys.exit(1 if fail else 0)
@@ -165,7 +298,7 @@ while IFS= read -r file; do
   fi
   if grep -nF '${' "$file" >/dev/null; then
     report "MyBatis XML must not use \${} in $file"
-    grep -nF '${' "$file" || true
+    print_grep -nF '${' "$file"
   fi
 done < <(find "$ROOT" -path '*/src/main/*' -name '*.xml' -not -path '*/target/*')
 
@@ -191,7 +324,11 @@ while IFS= read -r file; do
     fi
     if grep -nE '(password|token|secret):[[:space:]]*[^$[:space:]#][^[:space:]]*' "$file" | grep -v '\${' >/dev/null; then
       report "hard-coded secret in $file"
-      grep -nE '(password|token|secret):[[:space:]]*[^$[:space:]#][^[:space:]]*' "$file" | grep -v '\${' || true
+      secret_status=0
+      grep -nE '(password|token|secret):[[:space:]]*[^$[:space:]#][^[:space:]]*' "$file" | grep -v '\${' || secret_status=$?
+      if [[ "$secret_status" -gt 1 ]]; then
+        exit "$secret_status"
+      fi
     fi
   fi
   if grep -nE 'dev-only-change-me' "$file" >/dev/null; then
