@@ -1,0 +1,49 @@
+package com.gameapi.common;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class ClientHeadersTest {
+
+    @Test
+    void acceptsH5() {
+        assertTrue(ClientHeaders.isAllowedPlatform("h5"));
+    }
+
+    @Test
+    void acceptsAndroid() {
+        assertTrue(ClientHeaders.isAllowedPlatform("android"));
+    }
+
+    @Test
+    void acceptsIos() {
+        assertTrue(ClientHeaders.isAllowedPlatform("ios"));
+    }
+
+    @Test
+    void acceptsUppercaseH5() {
+        assertTrue(ClientHeaders.isAllowedPlatform("H5"));
+    }
+
+    @Test
+    void rejectsWeb() {
+        assertFalse(ClientHeaders.isAllowedPlatform("web"));
+    }
+
+    @Test
+    void rejectsWindows() {
+        assertFalse(ClientHeaders.isAllowedPlatform("windows"));
+    }
+
+    @Test
+    void rejectsBlank() {
+        assertFalse(ClientHeaders.isAllowedPlatform(""));
+    }
+
+    @Test
+    void rejectsNull() {
+        assertFalse(ClientHeaders.isAllowedPlatform(null));
+    }
+}

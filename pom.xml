@@ -16,7 +16,7 @@
   <version>0.1.0-SNAPSHOT</version>
   <packaging>pom</packaging>
   <name>game-api-parent</name>
-  <description>Game API scaffold. Business APIs are out of scope for SCAFFOLD_ONLY.</description>
+  <description>Game API. Current business batch: B1-T01, B1-T02, B1-T10.</description>
 
   <modules>
     <module>game-common</module>

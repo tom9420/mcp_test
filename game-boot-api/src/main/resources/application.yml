@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: game-api
+  jackson:
+    time-zone: UTC
   autoconfigure:
     exclude:
       - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration

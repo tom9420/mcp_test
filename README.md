@@ -2,7 +2,19 @@
 
 Java 21 + Maven scaffold for the game API service.
 
-Current unlock scope: `SCAFFOLD_ONLY`. This tree contains module skeletons, shard routing infrastructure, MySQL DDL/rollback, local environment files, and test/static-check bases. Business APIs and business rules are not implemented.
+Current unlock scope: `BUSINESS_BATCH` for `B1-T01`, `B1-T02`, `B1-T10`. Seamless wallet and KYC module are out of this round.
+
+## C-end headers and time
+
+All `/api/**` requests must send:
+
+| Header | Required | Values |
+|---|---|---|
+| `X-Client-Platform` | yes | `h5` / `android` / `ios` |
+| `X-App-Version` | yes | client version, for example `1.0.0` |
+| `X-Device-Id` | yes | device identifier |
+
+Missing headers are rejected. Unknown platforms are rejected. JSON responses use `serverTime` in UTC+0 ISO-8601 (`2026-12-21T08:54:00Z`). Business timestamps are stored and returned as UTC+0.
 
 ## Local environment
 

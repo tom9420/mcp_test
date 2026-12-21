@@ -9,7 +9,7 @@
     "approved_tasks": ["B1-T01", "B1-T02", "B1-T10"],
     "time_budget_minutes": 60,
     "started_at": "2026-12-21T09:11:07Z",
-    "elapsed_minutes": 0
+    "elapsed_minutes": 2
   },
   "tasks": [
     {
@@ -23,13 +23,22 @@
         "接口时间字段为 UTC+0",
         "文档给出 Header 最终名"
       ],
-      "status": "PENDING",
-      "fix_round": 0,
+      "status": "PASSED",
+      "fix_round": 1,
       "last_error_hash": "",
       "checkpoint_commit": "",
       "wip_branch": "wip/b1-t01",
-      "changed_files": 0,
-      "evidence": []
+      "changed_files": 20,
+      "evidence": [
+        "mvn -DskipTests=false test => exit 0",
+        "checkstyle -c config/checkstyle/checkstyle.xml => exit 0",
+        "pmd check -d . -R category/java/bestpractices.xml,category/java/errorprone.xml,category/java/security.xml -f text => exit 0",
+        "gitleaks detect --source . --no-git -v => exit 0",
+        "trivy fs --severity HIGH,CRITICAL --exit-code 1 --skip-db-update . => exit 0",
+        "regression mvn -DskipTests=false test => exit 0",
+        "acceptance mvn -DskipTests=false -pl game-common,game-boot-api -am test => exit 0; ClientHeaderAndUtcTest covers missing headers, platform allow-list, UTC Z timestamps",
+        "README.md documents X-Client-Platform / X-App-Version / X-Device-Id"
+      ]
     },
     {
       "task_id": "B1-T02",
