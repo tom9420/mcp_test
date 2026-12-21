@@ -19,6 +19,9 @@ public final class PasswordHasher {
     private static final int ITERATIONS = 3;
     private static final int MEMORY_KB = 16384;
     private static final int PARALLELISM = 1;
+    private static final int ENCODED_PARTS = 5;
+    private static final int SALT_INDEX = 3;
+    private static final int HASH_INDEX = 4;
 
     private final SecureRandom random = new SecureRandom();
 
@@ -36,11 +39,11 @@ public final class PasswordHasher {
             return false;
         }
         String[] parts = encoded.split("\\$");
-        if (parts.length != 5 || !ALGO.equals(parts[0])) {
+        if (parts.length != ENCODED_PARTS || !ALGO.equals(parts[0])) {
             return false;
         }
-        byte[] salt = Base64.getDecoder().decode(parts[3]);
-        byte[] expected = Base64.getDecoder().decode(parts[4]);
+        byte[] salt = Base64.getDecoder().decode(parts[SALT_INDEX]);
+        byte[] expected = Base64.getDecoder().decode(parts[HASH_INDEX]);
         byte[] actual = argon2(password, salt);
         return MessageDigest.isEqual(expected, actual);
     }

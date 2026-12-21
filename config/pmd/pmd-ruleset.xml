@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<ruleset name="game-api-pmd"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+  <description>Custom PMD ruleset for game-api. Not the stock quickstart ruleset.</description>
+  <rule ref="category/java/bestpractices.xml">
+    <exclude name="UnitTestContainsTooManyAsserts"/>
+    <exclude name="UnitTestAssertionsShouldIncludeMessage"/>
+    <exclude name="AbstractClassWithoutAbstractMethod"/>
+    <exclude name="LooseCoupling"/>
+  </rule>
+  <rule ref="category/java/errorprone.xml"/>
+  <rule ref="category/java/security.xml"/>
+  <rule ref="category/java/codestyle.xml">
+    <exclude name="OnlyOneReturn"/>
+    <exclude name="LongVariable"/>
+    <exclude name="ShortVariable"/>
+    <exclude name="TooManyStaticImports"/>
+    <exclude name="CommentDefaultAccessModifier"/>
+    <exclude name="LinguisticNaming"/>
+    <exclude name="AtLeastOneConstructor"/>
+    <exclude name="CallSuperInConstructor"/>
+    <exclude name="UnnecessaryConstructor"/>
+    <exclude name="UseUnderscoresInNumericLiterals"/>
+    <exclude name="ConfusingTernary"/>
+    <exclude name="MethodArgumentCouldBeFinal"/>
+    <exclude name="LocalVariableCouldBeFinal"/>
+    <exclude name="ShortMethodName"/>
+    <exclude name="ShortClassName"/>
+    <exclude name="UnnecessaryFullyQualifiedName"/>
+    <exclude name="UseExplicitTypes"/>
+  </rule>
+</ruleset>

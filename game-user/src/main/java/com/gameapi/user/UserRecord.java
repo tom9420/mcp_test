@@ -1,8 +1,11 @@
 package com.gameapi.user;
 
+import lombok.Getter;
+
 /**
  * Stored user account. Password material is never kept on this object.
  */
+@Getter
 public final class UserRecord {
 
     private final long userId;
@@ -13,17 +16,5 @@ public final class UserRecord {
         this.userId = userId;
         this.loginName = loginName;
         this.status = status;
-    }
-
-    public long getUserId() {
-        return userId;
-    }
-
-    public String getLoginName() {
-        return loginName;
-    }
-
-    public int getStatus() {
-        return status;
     }
 }

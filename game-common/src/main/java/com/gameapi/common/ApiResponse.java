@@ -1,8 +1,11 @@
 package com.gameapi.common;
 
+import lombok.Getter;
+
 /**
  * Unified JSON envelope. {@code serverTime} is always UTC+0.
  */
+@Getter
 public final class ApiResponse<T> {
 
     private final String code;
@@ -18,26 +21,10 @@ public final class ApiResponse<T> {
     }
 
     public static <T> ApiResponse<T> ok(T data) {
-        return new ApiResponse<>(ApiCodes.OK, "success", data, UtcTimes.nowIso());
+        return new ApiResponse<>(ApiCodes.OK, ApiFields.SUCCESS_MESSAGE, data, UtcTimes.nowIso());
     }
 
     public static <T> ApiResponse<T> error(String code, String message) {
         return new ApiResponse<>(code, message, null, UtcTimes.nowIso());
-    }
-
-    public String getCode() {
-        return code;
-    }
-
-    public String getMessage() {
-        return message;
-    }
-
-    public T getData() {
-        return data;
-    }
-
-    public String getServerTime() {
-        return serverTime;
     }
 }

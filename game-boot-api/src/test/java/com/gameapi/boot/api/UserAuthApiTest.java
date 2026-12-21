@@ -10,7 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.gameapi.common.ApiCodes;
+import com.gameapi.common.AuthHeaders;
 import com.gameapi.common.ClientHeaders;
+import com.gameapi.common.HttpStatuses;
 import com.gameapi.user.PasswordHasher;
 import com.gameapi.user.UserAccountService;
 import com.jayway.jsonpath.JsonPath;
@@ -28,6 +30,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class UserAuthApiTest {
 
     private static final String PASSWORD = "Secret123";
+    private static final String INTERNAL_TOKEN = "test-internal-token";
+    private static final long TOKEN_TTL_SECONDS = 60L;
+    private static final long EXPIRED_TTL_SECONDS = -5L;
 
     @Autowired
     private MockMvc mockMvc;
@@ -41,26 +46,26 @@ class UserAuthApiTest {
     @Test
     void createUserIssueAndValidateToken() throws Exception {
         long userId = createUser("seed-user-1", PASSWORD);
-        String token = issueToken(userId, 60);
+        String token = issueToken(userId, TOKEN_TTL_SECONDS);
         MvcResult result = mockMvc.perform(client(get("/api/auth/session"))
-                        .header("Authorization", "Bearer " + token))
+                        .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(ApiCodes.OK))
                 .andExpect(jsonPath("$.data.userId").value(userId))
                 .andReturn();
-        assertEquals(200, result.getResponse().getStatus());
+        assertEquals(HttpStatuses.OK, result.getResponse().getStatus());
     }
 
     @Test
     void expiredTokenCannotAccessLoginApi() throws Exception {
         long userId = createUser("seed-user-2", PASSWORD);
-        String token = issueToken(userId, -5);
+        String token = issueToken(userId, EXPIRED_TTL_SECONDS);
         MvcResult result = mockMvc.perform(client(get("/api/auth/session"))
-                        .header("Authorization", "Bearer " + token))
+                        .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(ApiCodes.TOKEN_EXPIRED))
                 .andReturn();
-        assertEquals(401, result.getResponse().getStatus());
+        assertEquals(HttpStatuses.UNAUTHORIZED, result.getResponse().getStatus());
     }
 
     @Test
@@ -88,8 +93,19 @@ class UserAuthApiTest {
         assertFalse(userAccountService.storedPasswordHash(userId).contains(PASSWORD));
     }
 
+    @Test
+    void internalCreateWithoutTokenIsRejected() throws Exception {
+        MvcResult rejected = mockMvc.perform(post("/internal/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loginName\":\"no-token-user\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ApiCodes.UNAUTHORIZED))
+                .andReturn();
+        assertEquals(HttpStatuses.UNAUTHORIZED, rejected.getResponse().getStatus());
+    }
+
     private long createUser(String loginName, String password) throws Exception {
-        MvcResult created = mockMvc.perform(post("/internal/users")
+        MvcResult created = mockMvc.perform(internal(post("/internal/users"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"loginName\":\"" + loginName + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isOk())
@@ -99,7 +115,7 @@ class UserAuthApiTest {
     }
 
     private String issueToken(long userId, long ttlSeconds) throws Exception {
-        MvcResult issued = mockMvc.perform(post("/internal/auth/token")
+        MvcResult issued = mockMvc.perform(internal(post("/internal/auth/token"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\":" + userId + ",\"ttlSeconds\":" + ttlSeconds + "}"))
                 .andExpect(status().isOk())
@@ -112,5 +128,9 @@ class UserAuthApiTest {
                 .header(ClientHeaders.PLATFORM, "h5")
                 .header(ClientHeaders.APP_VERSION, "1.0.0")
                 .header(ClientHeaders.DEVICE_ID, "device-1");
+    }
+
+    private static MockHttpServletRequestBuilder internal(MockHttpServletRequestBuilder builder) {
+        return builder.header(AuthHeaders.INTERNAL_TOKEN, INTERNAL_TOKEN);
     }
 }

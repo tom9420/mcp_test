@@ -9,23 +9,27 @@ import org.junit.jupiter.api.Test;
 
 class AccessTokenServiceTest {
 
-    private final AccessTokenService tokens = new AccessTokenService("unit-test-secret", 60L);
+    private static final long DEFAULT_TTL_SECONDS = 60L;
+    private static final long EXPIRED_TTL_SECONDS = -1L;
+    private static final long SAMPLE_USER_ID = 42L;
+
+    private final AccessTokenService tokens = new AccessTokenService("unit-test-secret", DEFAULT_TTL_SECONDS);
 
     @Test
     void issuedTokenValidates() {
-        String token = tokens.issue(42L);
-        assertEquals(42L, tokens.validate(token));
+        String token = tokens.issue(SAMPLE_USER_ID);
+        assertEquals(SAMPLE_USER_ID, tokens.validate(token));
     }
 
     @Test
     void expiredTokenThrows() {
-        String token = tokens.issue(42L, -1L);
+        String token = tokens.issue(SAMPLE_USER_ID, EXPIRED_TTL_SECONDS);
         assertThrows(ApiException.class, () -> tokens.validate(token));
     }
 
     @Test
     void expiredTokenUsesExpiredCode() {
-        String token = tokens.issue(42L, -1L);
+        String token = tokens.issue(SAMPLE_USER_ID, EXPIRED_TTL_SECONDS);
         try {
             tokens.validate(token);
         } catch (ApiException ex) {

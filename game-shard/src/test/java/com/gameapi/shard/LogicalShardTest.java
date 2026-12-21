@@ -8,15 +8,20 @@ import org.junit.jupiter.api.Test;
 
 class LogicalShardTest {
 
+    private static final long SAMPLE_USER_ID = 123456789L;
+    private static final int LAST_PRIMARY0_SHARD = 31;
+    private static final int FIRST_PRIMARY1_SHARD = 32;
+    private static final int LAST_SHARD = 63;
+    private static final int FIRST_PERIOD_ROUTE_COUNT = 64;
+
     @Test
     void sameUserAlwaysMapsToSameLogicalDatabase() {
-        long userId = 123456789L;
-        assertEquals(LogicalShard.databaseName(userId), LogicalShard.databaseName(userId));
+        assertEquals(LogicalShard.databaseName(SAMPLE_USER_ID), LogicalShard.databaseName(SAMPLE_USER_ID));
     }
 
     @Test
     void logicalDatabaseNameUsesWalletPrefix() {
-        assertTrue(LogicalShard.databaseName(123456789L).matches("wallet_\\d{2}"));
+        assertTrue(LogicalShard.databaseName(SAMPLE_USER_ID).matches("wallet_\\d{2}"));
     }
 
     @Test
@@ -26,22 +31,22 @@ class LogicalShardTest {
 
     @Test
     void shardThirtyOneMapsToPrimary0() {
-        assertEquals(PhysicalShardMapping.PRIMARY_0, PhysicalShardMapping.primaryId(31));
+        assertEquals(PhysicalShardMapping.PRIMARY_0, PhysicalShardMapping.primaryId(LAST_PRIMARY0_SHARD));
     }
 
     @Test
     void shardThirtyTwoMapsToPrimary1() {
-        assertEquals(PhysicalShardMapping.PRIMARY_1, PhysicalShardMapping.primaryId(32));
+        assertEquals(PhysicalShardMapping.PRIMARY_1, PhysicalShardMapping.primaryId(FIRST_PRIMARY1_SHARD));
     }
 
     @Test
     void shardSixtyThreeMapsToPrimary1() {
-        assertEquals(PhysicalShardMapping.PRIMARY_1, PhysicalShardMapping.primaryId(63));
+        assertEquals(PhysicalShardMapping.PRIMARY_1, PhysicalShardMapping.primaryId(LAST_SHARD));
     }
 
     @Test
     void firstPeriodRouteTableHasSixtyFourEntries() {
-        assertEquals(64, PhysicalShardMapping.firstPeriodRoutes().size());
+        assertEquals(FIRST_PERIOD_ROUTE_COUNT, PhysicalShardMapping.firstPeriodRoutes().size());
     }
 
     @Test

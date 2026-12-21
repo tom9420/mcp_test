@@ -24,6 +24,7 @@ import java.util.concurrent.Executor;
 
 /**
  * Connection wrapper that forbids catalog switching. SQL must use wallet_xx.table prefixes.
+ * REDLINE-ALLOW: shard infrastructure JDBC wrapper, not a business/DAO store.
  */
 public final class CatalogGuardConnection implements Connection {
 

@@ -1,5 +1,6 @@
 package com.gameapi.wallet;
 
+import com.gameapi.common.WalletCurrencies;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -17,7 +18,8 @@ public final class InMemoryWalletStore implements WalletStore {
 
     @Override
     public WalletSnapshot openIfAbsent(long userId) {
-        return wallets.computeIfAbsent(userId, id -> new WalletSnapshot(id, 0L, 0L, 0L, "GC"));
+        return wallets.computeIfAbsent(userId,
+                id -> new WalletSnapshot(id, 0L, 0L, 0L, WalletCurrencies.GC));
     }
 
     @Override
@@ -27,14 +29,14 @@ public final class InMemoryWalletStore implements WalletStore {
         }
         WalletSnapshot snapshot = wallets.get(userId);
         if (snapshot == null) {
-            return openIfAbsent(userId);
+            throw new IllegalStateException("wallet account not found");
         }
         return snapshot;
     }
 
     @Override
     public WalletSnapshot switchCurrency(long userId, String currency) {
-        WalletSnapshot current = openIfAbsent(userId);
+        WalletSnapshot current = load(userId);
         WalletSnapshot next = new WalletSnapshot(
                 userId,
                 current.getGcAvailable(),

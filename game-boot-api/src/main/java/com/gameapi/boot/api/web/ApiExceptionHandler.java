@@ -3,6 +3,7 @@ package com.gameapi.boot.api.web;
 import com.gameapi.common.ApiCodes;
 import com.gameapi.common.ApiException;
 import com.gameapi.common.ApiResponse;
+import com.gameapi.common.HttpStatuses;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -22,7 +23,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleMissing(NoResourceFoundException ex) {
-        return ResponseEntity.status(404)
+        return ResponseEntity.status(HttpStatuses.NOT_FOUND)
                 .body(ApiResponse.error(ApiCodes.BAD_REQUEST, "not found"));
     }
 

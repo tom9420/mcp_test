@@ -1,5 +1,6 @@
 package com.gameapi.user;
 
+import com.gameapi.common.AccountStatuses;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -10,7 +11,9 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class InMemoryUserStore implements UserStore {
 
-    private final AtomicLong ids = new AtomicLong(1000L);
+    private static final long INITIAL_ID = 1000L;
+
+    private final AtomicLong ids = new AtomicLong(INITIAL_ID);
     private final Map<Long, UserRecord> users = new ConcurrentHashMap<>();
     private final Map<Long, String> hashes = new ConcurrentHashMap<>();
     private final Map<String, Long> loginIndex = new ConcurrentHashMap<>();
@@ -22,7 +25,7 @@ public final class InMemoryUserStore implements UserStore {
             throw new IllegalStateException("login name already exists");
         }
         long userId = ids.incrementAndGet();
-        UserRecord record = new UserRecord(userId, loginName, 1);
+        UserRecord record = new UserRecord(userId, loginName, AccountStatuses.NORMAL);
         users.put(userId, record);
         loginIndex.put(loginName, userId);
         if (passwordHash != null) {

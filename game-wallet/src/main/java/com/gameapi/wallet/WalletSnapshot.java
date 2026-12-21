@@ -1,9 +1,12 @@
 package com.gameapi.wallet;
 
+import lombok.Getter;
+
 /**
  * In-memory or loaded wallet view. Amounts stay in minor units.
  * GC minor unit is 1 GC. SC minor unit is 0.01 SC.
  */
+@Getter
 public final class WalletSnapshot {
 
     private final long userId;
@@ -19,25 +22,5 @@ public final class WalletSnapshot {
         this.scAvailable = scAvailable;
         this.lockedSc = lockedSc;
         this.currentCurrency = currentCurrency;
-    }
-
-    public long getUserId() {
-        return userId;
-    }
-
-    public long getGcAvailable() {
-        return gcAvailable;
-    }
-
-    public long getScAvailable() {
-        return scAvailable;
-    }
-
-    public long getLockedSc() {
-        return lockedSc;
-    }
-
-    public String getCurrentCurrency() {
-        return currentCurrency;
     }
 }

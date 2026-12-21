@@ -10,13 +10,14 @@ public final class PhysicalShardMapping {
 
     public static final String PRIMARY_0 = "wallet-primary-0";
     public static final String PRIMARY_1 = "wallet-primary-1";
+    private static final int FIRST_PERIOD_PRIMARY0_SHARDS = 32;
 
     private PhysicalShardMapping() {
     }
 
     public static String primaryId(int shardIndex) {
         LogicalShard.databaseName(shardIndex);
-        return shardIndex < 32 ? PRIMARY_0 : PRIMARY_1;
+        return shardIndex < FIRST_PERIOD_PRIMARY0_SHARDS ? PRIMARY_0 : PRIMARY_1;
     }
 
     public static String primaryId(long userId) {
