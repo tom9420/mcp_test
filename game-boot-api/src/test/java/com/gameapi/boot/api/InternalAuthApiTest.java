@@ -63,6 +63,26 @@ class InternalAuthApiTest {
         assertUnauthorizedAndNotCreated(DOUBLE_SLASH_INTERNAL_USERS, null, "auth-double-slash-path-user");
     }
 
+    @Test
+    void missingTokenOnApiInternalCreditIsUnauthorized() throws Exception {
+        assertUnauthorizedCredit("/api/internal/wallet/credit");
+    }
+
+    @Test
+    void missingTokenOnEncodedApiInternalCreditIsUnauthorized() throws Exception {
+        assertUnauthorizedCredit("/%61pi/internal/wallet/credit");
+    }
+
+    @Test
+    void missingTokenOnSemicolonApiInternalCreditIsUnauthorized() throws Exception {
+        assertUnauthorizedCredit("/api;/internal/wallet/credit");
+    }
+
+    @Test
+    void missingTokenOnDoubleSlashApiInternalCreditIsUnauthorized() throws Exception {
+        assertUnauthorizedCredit("//api/internal/wallet/credit");
+    }
+
     private void assertUnauthorizedAndNotCreated(String rawPath, String token, String loginName) throws Exception {
         MockHttpServletRequestBuilder builder = post(INTERNAL_USERS)
                 .with(rawRequestUri(rawPath))
@@ -95,5 +115,16 @@ class InternalAuthApiTest {
                 .header(AuthHeaders.INTERNAL_TOKEN, INTERNAL_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"loginName\":\"" + loginName + "\"}");
+    }
+
+    private void assertUnauthorizedCredit(String rawPath) throws Exception {
+        mockMvc.perform(
+                        post("/api/internal/wallet/credit")
+                                .with(rawRequestUri(rawPath))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"user_id\":1,\"currency\":\"GC\",\"amount\":1,\"source_id\":\"s\",\"idempotency_key\":\"k\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ApiCodes.UNAUTHORIZED.name()));
     }
 }

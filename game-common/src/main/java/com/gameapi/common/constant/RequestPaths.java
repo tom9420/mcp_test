@@ -9,6 +9,9 @@ public final class RequestPaths {
     /** 内部接口前缀。 */
     public static final String INTERNAL_PREFIX = "/internal";
 
+    /** 需求清单中的内部接口前缀。 */
+    public static final String API_INTERNAL_PREFIX = "/api/internal";
+
     /** C 端接口前缀。 */
     public static final String API_PREFIX = "/api";
 

@@ -9,6 +9,9 @@ import javax.sql.DataSource;
 /** 按统一参数创建 Hikari 数据源。 */
 public final class HikariDataSources {
 
+    /** 钱包库显式使用的读已提交隔离级别。 */
+    static final String WALLET_ISOLATION = "TRANSACTION_READ_COMMITTED";
+
     private HikariDataSources() {
         // 禁止实例化。
     }
@@ -52,6 +55,7 @@ public final class HikariDataSources {
         config.setConnectionTimeout(properties.getConnectionTimeoutMs());
         config.setAutoCommit(true);
         config.setInitializationFailTimeout(properties.getConnectionTimeoutMs());
+        config.setTransactionIsolation(WALLET_ISOLATION);
         return new HikariDataSource(config);
     }
 }

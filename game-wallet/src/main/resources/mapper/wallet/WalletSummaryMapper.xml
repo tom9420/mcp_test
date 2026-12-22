@@ -15,4 +15,19 @@
       ON pref.user_id = gc.user_id
     WHERE gc.user_id = #{userId} AND gc.currency = #{gc}
   </select>
+  <insert id="insertLedger">
+    INSERT INTO wallet_ledger
+      (ledger_id, user_id, currency, biz_type, biz_id, direction, amount,
+       available_after, frozen_after, created_at)
+    VALUES
+      (#{ledgerId}, #{userId}, #{currency}, #{bizType}, #{bizId}, #{direction}, #{amount},
+       #{availableAfter}, #{frozenAfter}, #{createdAt})
+  </insert>
+  <select id="findLedgerById" resultType="com.gameapi.wallet.model.entity.WalletLedgerEntity">
+    SELECT ledger_id AS ledgerId, user_id AS userId, currency, biz_type AS bizType, biz_id AS bizId,
+           direction, amount, available_after AS availableAfter, frozen_after AS frozenAfter,
+           created_at AS createdAt
+    FROM wallet_ledger
+    WHERE ledger_id = #{ledgerId}
+  </select>
 </mapper>

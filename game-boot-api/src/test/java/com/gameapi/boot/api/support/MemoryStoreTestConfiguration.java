@@ -1,6 +1,7 @@
 package com.gameapi.boot.api.support;
 
 import com.gameapi.user.service.UserStore;
+import com.gameapi.wallet.service.WalletFundsStore;
 import com.gameapi.wallet.service.WalletStore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -30,5 +31,17 @@ public class MemoryStoreTestConfiguration {
     @ConditionalOnMissingBean(WalletStore.class)
     public WalletStore memoryWalletStore() {
         return new InMemoryWalletStore();
+    }
+
+    /**
+     * 提供测试用资金存储。
+     *
+     * @param walletStore 钱包存储
+     * @return 内存资金存储
+     */
+    @Bean
+    @ConditionalOnMissingBean(WalletFundsStore.class)
+    public WalletFundsStore memoryWalletFundsStore(WalletStore walletStore) {
+        return new InMemoryWalletFundsStore(walletStore);
     }
 }

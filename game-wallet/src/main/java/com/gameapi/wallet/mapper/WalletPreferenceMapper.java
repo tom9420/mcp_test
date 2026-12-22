@@ -1,12 +1,16 @@
 package com.gameapi.wallet.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.gameapi.wallet.model.dto.WalletIdempotentLookup;
+import com.gameapi.wallet.model.dto.WalletIdempotentSuccess;
+import com.gameapi.wallet.model.dto.WalletReleaseSumQuery;
+import com.gameapi.wallet.model.entity.WalletIdempotentEntity;
 import com.gameapi.wallet.model.entity.WalletPreferenceEntity;
 import java.time.LocalDateTime;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-/** 钱包偏好访问。动态表名会改写 wallet_preference。 */
+/** 钱包偏好与幂等单访问。动态表名会改写对应逻辑表。 */
 @Mapper
 public interface WalletPreferenceMapper extends BaseMapper<WalletPreferenceEntity> {
 
@@ -31,4 +35,44 @@ public interface WalletPreferenceMapper extends BaseMapper<WalletPreferenceEntit
      */
     int updateCurrency(
             @Param("userId") long userId, @Param("currency") String currency, @Param("now") LocalDateTime now);
+
+    /**
+     * 插入幂等单。
+     *
+     * @param row 幂等单
+     * @return 影响行数
+     */
+    int insertIdempotent(WalletIdempotentEntity row);
+
+    /**
+     * 按用户与幂等键读取。
+     *
+     * @param lookup 定位条件
+     * @return 幂等单
+     */
+    WalletIdempotentEntity findIdempotentByUserAndKey(WalletIdempotentLookup lookup);
+
+    /**
+     * 按主键读取幂等单。
+     *
+     * @param id 幂等单 ID
+     * @return 幂等单
+     */
+    WalletIdempotentEntity findIdempotentById(@Param("id") long id);
+
+    /**
+     * 将幂等单标为成功。
+     *
+     * @param success 成功结果
+     * @return 影响行数
+     */
+    int markIdempotentSuccess(WalletIdempotentSuccess success);
+
+    /**
+     * 汇总某 hold 已成功释放的金额。
+     *
+     * @param query 汇总条件
+     * @return 已释放最小单位合计
+     */
+    Long sumReleasedAmount(WalletReleaseSumQuery query);
 }

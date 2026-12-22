@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import com.gameapi.shard.config.WalletDataSourceProperties;
 import com.gameapi.shard.context.WalletShardContext;
 import com.gameapi.wallet.model.entity.WalletAccountEntity;
+import com.gameapi.wallet.model.entity.WalletIdempotentEntity;
+import com.gameapi.wallet.model.entity.WalletLedgerEntity;
 import com.gameapi.wallet.model.entity.WalletPreferenceEntity;
 import java.io.IOException;
 import javax.sql.DataSource;
@@ -26,6 +28,8 @@ public class WalletMybatisConfiguration {
 
     private static final String TABLE_ACCOUNT = WalletAccountEntity.TABLE_NAME;
     private static final String TABLE_PREFERENCE = WalletPreferenceEntity.TABLE_NAME;
+    private static final String TABLE_LEDGER = WalletLedgerEntity.TABLE_NAME;
+    private static final String TABLE_IDEMPOTENT = WalletIdempotentEntity.TABLE_NAME;
 
     /**
      * 创建钱包 SqlSessionFactory。
@@ -38,7 +42,7 @@ public class WalletMybatisConfiguration {
             @Qualifier("walletRoutingDataSource") DataSource walletRoutingDataSource) {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
         interceptor.addInnerInterceptor(new DynamicTableNameInnerInterceptor((sql, tableName) -> {
-            if (TABLE_ACCOUNT.equalsIgnoreCase(tableName) || TABLE_PREFERENCE.equalsIgnoreCase(tableName)) {
+            if (shardTable(tableName)) {
                 return WalletShardContext.logicalDb() + "." + tableName;
             }
             return tableName;
@@ -58,5 +62,12 @@ public class WalletMybatisConfiguration {
             throw new IllegalStateException("wallet sql session factory missing");
         }
         return sessionFactory;
+    }
+
+    private static boolean shardTable(String tableName) {
+        return TABLE_ACCOUNT.equalsIgnoreCase(tableName)
+                || TABLE_PREFERENCE.equalsIgnoreCase(tableName)
+                || TABLE_LEDGER.equalsIgnoreCase(tableName)
+                || TABLE_IDEMPOTENT.equalsIgnoreCase(tableName);
     }
 }
