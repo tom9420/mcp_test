@@ -10,14 +10,11 @@ spring:
 
 game:
   user:
-    store: memory
     id-worker-id: 2
   auth:
     token-secret: test-only-hmac-secret-not-for-prod
     token-ttl-seconds: 7200
   internal:
     token: test-internal-token
-  kyc:
-    hard-check-enabled: false
   wallet:
     store: memory

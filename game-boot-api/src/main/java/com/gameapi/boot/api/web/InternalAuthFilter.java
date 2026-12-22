@@ -1,7 +1,7 @@
 package com.gameapi.boot.api.web;
 
-import com.gameapi.common.AuthHeaders;
-import com.gameapi.common.RequestPaths;
+import com.gameapi.common.constant.AuthHeaders;
+import com.gameapi.common.constant.RequestPaths;
 import com.gameapi.common.enums.ApiCodes;
 import com.gameapi.common.enums.ApiMessages;
 import com.gameapi.common.model.dto.ApiResponse;

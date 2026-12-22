@@ -1,5 +1,6 @@
-package com.gameapi.shard;
+package com.gameapi.shard.model;
 
+import com.gameapi.shard.routing.LogicalShard;
 import java.util.regex.Pattern;
 
 /** 构造显式 {@code wallet_xx.table} 表名。调用方不得用 USE 切换 catalog。 */

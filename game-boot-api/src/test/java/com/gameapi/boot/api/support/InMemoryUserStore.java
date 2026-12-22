@@ -1,9 +1,9 @@
 package com.gameapi.boot.api.support;
 
-import com.gameapi.common.ApiException;
 import com.gameapi.common.enums.AccountStatus;
 import com.gameapi.common.enums.ApiCodes;
 import com.gameapi.common.enums.ApiMessages;
+import com.gameapi.common.exception.ApiException;
 import com.gameapi.user.model.dto.UserRecord;
 import com.gameapi.user.service.UserStore;
 import java.net.HttpURLConnection;

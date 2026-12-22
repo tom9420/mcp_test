@@ -1,4 +1,4 @@
-package com.gameapi.shard;
+package com.gameapi.shard.routing;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -47,7 +47,7 @@ public final class PhysicalShardMapping {
      */
     public static Map<String, String> firstPeriodRoutes() {
         Map<String, String> routes = new LinkedHashMap<>();
-        for (int i = 0; i < LogicalShard.COUNT; i++) {
+        for (int i = 0; i < LogicalShard.shardCount(); i++) {
             routes.put(LogicalShard.databaseName(i), primaryId(i));
         }
         return Collections.unmodifiableMap(routes);

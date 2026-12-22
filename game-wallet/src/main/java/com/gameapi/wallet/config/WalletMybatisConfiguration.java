@@ -3,13 +3,12 @@ package com.gameapi.wallet.config;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.DynamicTableNameInnerInterceptor;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
-import com.gameapi.shard.WalletShardContext;
 import com.gameapi.shard.config.WalletDataSourceProperties;
+import com.gameapi.shard.context.WalletShardContext;
 import com.gameapi.wallet.model.entity.WalletAccountEntity;
 import com.gameapi.wallet.model.entity.WalletPreferenceEntity;
 import java.io.IOException;
 import javax.sql.DataSource;
-import lombok.SneakyThrows;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -17,6 +16,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.util.function.ThrowingSupplier;
 
 /** 钱包路由数据源上的 MyBatis-Plus 会话。表名由 DynamicTableNameInnerInterceptor 改写，XML 禁止使用 ${}。 */
 @Configuration
@@ -34,7 +34,6 @@ public class WalletMybatisConfiguration {
      * @return SqlSessionFactory
      */
     @Bean
-    @SneakyThrows
     public SqlSessionFactory walletSqlSessionFactory(
             @Qualifier("walletRoutingDataSource") DataSource walletRoutingDataSource) {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
@@ -50,13 +49,14 @@ public class WalletMybatisConfiguration {
         try {
             factory.setMapperLocations(
                     new PathMatchingResourcePatternResolver().getResources("classpath*:mapper/wallet/**/*.xml"));
-            SqlSessionFactory sessionFactory = factory.getObject();
-            if (sessionFactory == null) {
-                throw new IllegalStateException("wallet sql session factory missing");
-            }
-            return sessionFactory;
         } catch (IOException ex) {
             throw new IllegalStateException("wallet mapper locations failed", ex);
         }
+        SqlSessionFactory sessionFactory = ThrowingSupplier.of(factory::getObject)
+                .get((message, ex) -> new IllegalStateException("wallet sql session factory failed", ex));
+        if (sessionFactory == null) {
+            throw new IllegalStateException("wallet sql session factory missing");
+        }
+        return sessionFactory;
     }
 }

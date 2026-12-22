@@ -7,8 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.gameapi.boot.api.support.InMemoryWalletStore;
-import com.gameapi.common.AuthHeaders;
-import com.gameapi.common.ClientHeaders;
+import com.gameapi.common.constant.AuthHeaders;
+import com.gameapi.common.constant.ClientHeaders;
 import com.gameapi.common.enums.ApiCodes;
 import com.gameapi.common.enums.WalletCurrency;
 import com.gameapi.wallet.service.WalletStore;

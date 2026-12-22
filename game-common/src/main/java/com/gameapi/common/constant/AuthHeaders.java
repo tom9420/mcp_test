@@ -1,4 +1,4 @@
-package com.gameapi.common;
+package com.gameapi.common.constant;
 
 /** 鉴权相关 HTTP 头。C 端客户端头见 {@link ClientHeaders}。 */
 public final class AuthHeaders {

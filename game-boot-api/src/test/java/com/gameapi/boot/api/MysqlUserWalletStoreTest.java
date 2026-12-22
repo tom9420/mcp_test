@@ -8,10 +8,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.gameapi.common.AuthHeaders;
+import com.gameapi.common.constant.AuthHeaders;
 import com.gameapi.common.enums.WalletCurrency;
-import com.gameapi.shard.LogicalShard;
-import com.gameapi.shard.PhysicalShardMapping;
+import com.gameapi.shard.routing.LogicalShard;
+import com.gameapi.shard.routing.PhysicalShardMapping;
 import com.gameapi.user.service.UserStore;
 import com.gameapi.wallet.service.WalletStore;
 import com.jayway.jsonpath.JsonPath;
@@ -39,8 +39,6 @@ import org.testcontainers.mysql.MySQLContainer;
 /** Testcontainers MySQL 下的用户与钱包持久化验收。 */
 @SpringBootTest(
         properties = {
-            "game.runtime.allow-memory-store=false",
-            "game.user.store=mysql",
             "game.wallet.store=mysql",
             "game.user.id-worker-id=3",
             "game.auth.token-secret=test-only-hmac-secret-not-for-prod",

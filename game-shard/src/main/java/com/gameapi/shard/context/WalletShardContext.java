@@ -1,4 +1,6 @@
-package com.gameapi.shard;
+package com.gameapi.shard.context;
+
+import com.gameapi.shard.routing.LogicalShard;
 
 /** 保存当前钱包 {@code user_id}，使路由与动态表名保持一致。 */
 public final class WalletShardContext {

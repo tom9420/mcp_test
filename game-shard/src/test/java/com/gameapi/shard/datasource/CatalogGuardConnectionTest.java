@@ -1,4 +1,4 @@
-package com.gameapi.shard;
+package com.gameapi.shard.datasource;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 

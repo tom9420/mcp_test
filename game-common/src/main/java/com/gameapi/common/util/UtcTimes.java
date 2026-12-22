@@ -1,4 +1,4 @@
-package com.gameapi.common;
+package com.gameapi.common.util;
 
 import java.time.Clock;
 import java.time.Instant;

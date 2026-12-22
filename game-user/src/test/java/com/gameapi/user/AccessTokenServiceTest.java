@@ -3,8 +3,8 @@ package com.gameapi.user;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import com.gameapi.common.ApiException;
 import com.gameapi.common.enums.ApiCodes;
+import com.gameapi.common.exception.ApiException;
 import com.gameapi.user.service.AccessTokenService;
 import org.junit.jupiter.api.Test;
 

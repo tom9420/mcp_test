@@ -1,4 +1,4 @@
-package com.gameapi.shard;
+package com.gameapi.shard.routing;
 
 /** 固定 64 路逻辑分片。上线后哈希必须保持稳定。 */
 public final class LogicalShard {
@@ -8,6 +8,15 @@ public final class LogicalShard {
 
     private LogicalShard() {
         // 禁止实例化。
+    }
+
+    /**
+     * 返回逻辑分片数量。
+     *
+     * @return 分片数量
+     */
+    public static int shardCount() {
+        return COUNT;
     }
 
     /**

@@ -1,11 +1,13 @@
 package com.gameapi.boot.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.gameapi.common.AuthHeaders;
+import com.gameapi.common.constant.AuthHeaders;
+import com.gameapi.common.constant.ClientHeaders;
 import com.gameapi.common.enums.ApiCodes;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,6 +69,49 @@ class ApiErrorMappingTest {
                 .andExpect(jsonPath("$.code").value(ApiCodes.CONFLICT.name()))
                 .andReturn();
         assertEquals(HttpStatus.CONFLICT.value(), conflict.getResponse().getStatus());
+    }
+
+    @Test
+    void missingRouteReturnsNotFound() throws Exception {
+        MvcResult result = mockMvc.perform(get("/no-such-route"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ApiCodes.NOT_FOUND.name()))
+                .andReturn();
+        assertEquals(HttpStatus.NOT_FOUND.value(), result.getResponse().getStatus());
+    }
+
+    @Test
+    void unsupportedMethodReturnsMethodNotAllowed() throws Exception {
+        MvcResult result = mockMvc.perform(internal(get(INTERNAL_USERS)))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.code").value(ApiCodes.METHOD_NOT_ALLOWED.name()))
+                .andReturn();
+        assertEquals(HttpStatus.METHOD_NOT_ALLOWED.value(), result.getResponse().getStatus());
+    }
+
+    @Test
+    void unsupportedMediaTypeReturnsUnsupportedMediaType() throws Exception {
+        MvcResult result = mockMvc.perform(internal(post(INTERNAL_USERS))
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("loginName=plain-text-user"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value(ApiCodes.UNSUPPORTED_MEDIA_TYPE.name()))
+                .andReturn();
+        assertEquals(
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), result.getResponse().getStatus());
+    }
+
+    @Test
+    void malformedBearerTokenReturnsUnauthorized() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/auth/session")
+                        .header(ClientHeaders.PLATFORM, "h5")
+                        .header(ClientHeaders.APP_VERSION, "1.0.0")
+                        .header(ClientHeaders.DEVICE_ID, "device-1")
+                        .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + "not-a-valid-token"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ApiCodes.UNAUTHORIZED.name()))
+                .andReturn();
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), result.getResponse().getStatus());
     }
 
     @Test

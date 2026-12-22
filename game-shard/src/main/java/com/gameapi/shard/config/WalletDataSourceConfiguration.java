@@ -1,9 +1,9 @@
 package com.gameapi.shard.config;
 
-import com.gameapi.shard.CatalogGuardDataSource;
-import com.gameapi.shard.HikariDataSources;
-import com.gameapi.shard.PhysicalShardMapping;
-import com.gameapi.shard.WalletRoutingDataSource;
+import com.gameapi.shard.datasource.CatalogGuardDataSource;
+import com.gameapi.shard.datasource.HikariDataSources;
+import com.gameapi.shard.routing.PhysicalShardMapping;
+import com.gameapi.shard.routing.WalletRoutingDataSource;
 import java.util.Map;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Qualifier;

@@ -3,6 +3,7 @@ package com.gameapi.common;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gameapi.common.util.UtcTimes;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 

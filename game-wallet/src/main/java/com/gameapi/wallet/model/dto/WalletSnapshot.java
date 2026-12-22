@@ -3,7 +3,7 @@ package com.gameapi.wallet.model.dto;
 import com.gameapi.common.enums.WalletCurrency;
 import lombok.Getter;
 
-/** 内存或已加载的钱包视图。金额保持最小单位。 GC 最小单位为 1 GC，SC 最小单位为 0.01 SC。 */
+/** 已加载的钱包视图。金额保持最小单位。 GC 最小单位为 1 GC，SC 最小单位为 0.01 SC。 */
 @Getter
 public final class WalletSnapshot {
 

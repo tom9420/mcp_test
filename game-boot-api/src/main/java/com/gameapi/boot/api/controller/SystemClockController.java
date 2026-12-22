@@ -1,9 +1,9 @@
 package com.gameapi.boot.api.controller;
 
 import com.gameapi.boot.api.model.vo.SystemTimeVO;
-import com.gameapi.common.UtcTimes;
 import com.gameapi.common.enums.ApiMessages;
 import com.gameapi.common.model.dto.ApiResponse;
+import com.gameapi.common.util.UtcTimes;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 

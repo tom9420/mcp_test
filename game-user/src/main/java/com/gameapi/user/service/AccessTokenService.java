@@ -1,9 +1,9 @@
 package com.gameapi.user.service;
 
-import com.gameapi.common.ApiException;
-import com.gameapi.common.UtcTimes;
 import com.gameapi.common.enums.ApiCodes;
 import com.gameapi.common.enums.ApiMessages;
+import com.gameapi.common.exception.ApiException;
+import com.gameapi.common.util.UtcTimes;
 import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -114,24 +114,33 @@ public final class AccessTokenService {
     }
 
     private long parsePayload(String body) {
+        String payload;
         try {
-            String payload = new String(Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8);
-            String[] fields = payload.split("\\.");
-            if (fields.length != TOKEN_PARTS) {
-                throw unauthorized(ApiMessages.INVALID_TOKEN.text());
-            }
-            long userId = Long.parseLong(fields[0]);
-            long expiresAt = Long.parseLong(fields[1]);
-            if (UtcTimes.now().toEpochMilli() >= expiresAt) {
-                throw new ApiException(
-                        ApiCodes.TOKEN_EXPIRED, ApiMessages.TOKEN_EXPIRED.text(), HttpURLConnection.HTTP_UNAUTHORIZED);
-            }
-            return userId;
+            payload = new String(Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8);
         } catch (IllegalArgumentException ex) {
             ApiException invalid = unauthorized(ApiMessages.INVALID_TOKEN.text());
             invalid.initCause(ex);
             throw invalid;
         }
+        String[] fields = payload.split("\\.");
+        if (fields.length != TOKEN_PARTS) {
+            throw unauthorized(ApiMessages.INVALID_TOKEN.text());
+        }
+        long userId;
+        long expiresAt;
+        try {
+            userId = Long.parseLong(fields[0]);
+            expiresAt = Long.parseLong(fields[1]);
+        } catch (NumberFormatException ex) {
+            ApiException invalid = unauthorized(ApiMessages.INVALID_TOKEN.text());
+            invalid.initCause(ex);
+            throw invalid;
+        }
+        if (UtcTimes.now().toEpochMilli() >= expiresAt) {
+            throw new ApiException(
+                    ApiCodes.TOKEN_EXPIRED, ApiMessages.TOKEN_EXPIRED.text(), HttpURLConnection.HTTP_UNAUTHORIZED);
+        }
+        return userId;
     }
 
     private static ApiException unauthorized(String message) {

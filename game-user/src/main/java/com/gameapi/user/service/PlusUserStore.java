@@ -1,7 +1,7 @@
 package com.gameapi.user.service;
 
-import com.gameapi.common.UtcTimes;
 import com.gameapi.common.enums.AccountStatus;
+import com.gameapi.common.util.UtcTimes;
 import com.gameapi.user.mapper.UserAccountMapper;
 import com.gameapi.user.mapper.UserCredentialMapper;
 import com.gameapi.user.mapper.UserProfileMapper;

@@ -1,9 +1,9 @@
 package com.gameapi.wallet.service;
 
-import com.gameapi.common.ApiException;
 import com.gameapi.common.enums.ApiCodes;
 import com.gameapi.common.enums.ApiMessages;
 import com.gameapi.common.enums.WalletCurrency;
+import com.gameapi.common.exception.ApiException;
 import com.gameapi.wallet.model.dto.WalletSnapshot;
 import com.gameapi.wallet.model.dto.WalletSummaryDTO;
 import java.math.BigDecimal;

@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gameapi.shard.model.QualifiedTable;
+import com.gameapi.shard.routing.LogicalShard;
+import com.gameapi.shard.routing.PhysicalShardMapping;
 import org.junit.jupiter.api.Test;
 
 /** 逻辑分片与物理映射验收。 */

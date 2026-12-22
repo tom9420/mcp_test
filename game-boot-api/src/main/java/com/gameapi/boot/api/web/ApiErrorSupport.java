@@ -11,9 +11,6 @@ import org.springframework.validation.FieldError;
 /** 异常信封的共用组装逻辑。 */
 final class ApiErrorSupport {
 
-    private static final String DUPLICATE_TOKEN = "Duplicate";
-    private static final String MYSQL_DUPLICATE_CODE = "1062";
-
     private ApiErrorSupport() {
         // 禁止实例化。
     }
@@ -49,10 +46,6 @@ final class ApiErrorSupport {
         Throwable current = error;
         while (current != null) {
             if (current instanceof DuplicateKeyException) {
-                return true;
-            }
-            String message = current.getMessage();
-            if (message != null && (message.contains(DUPLICATE_TOKEN) || message.contains(MYSQL_DUPLICATE_CODE))) {
                 return true;
             }
             current = current.getCause();

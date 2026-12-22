@@ -9,8 +9,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.gameapi.common.AuthHeaders;
-import com.gameapi.common.ClientHeaders;
+import com.gameapi.common.constant.AuthHeaders;
+import com.gameapi.common.constant.ClientHeaders;
 import com.gameapi.common.enums.ApiCodes;
 import com.gameapi.user.service.AccessTokenService;
 import com.gameapi.user.service.PasswordHasher;

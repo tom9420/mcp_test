@@ -1,8 +1,8 @@
 package com.gameapi.user.service;
 
-import com.gameapi.common.ApiException;
 import com.gameapi.common.enums.ApiCodes;
 import com.gameapi.common.enums.ApiMessages;
+import com.gameapi.common.exception.ApiException;
 import com.gameapi.user.model.dto.IssuedTokenDTO;
 import com.gameapi.user.model.dto.UserCreatedDTO;
 import com.gameapi.user.model.dto.UserRecord;

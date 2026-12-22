@@ -1,5 +1,6 @@
-package com.gameapi.shard;
+package com.gameapi.shard.routing;
 
+import com.gameapi.shard.context.WalletShardContext;
 import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
 
 /** 按 {@link WalletShardContext} 选择的物理主库路由钱包连接。 */

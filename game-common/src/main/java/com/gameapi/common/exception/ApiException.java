@@ -1,4 +1,4 @@
-package com.gameapi.common;
+package com.gameapi.common.exception;
 
 import com.gameapi.common.enums.ApiCodes;
 import lombok.Getter;

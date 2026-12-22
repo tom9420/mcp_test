@@ -1,8 +1,8 @@
 package com.gameapi.boot.api.web;
 
-import com.gameapi.common.ApiException;
 import com.gameapi.common.enums.ApiCodes;
 import com.gameapi.common.enums.ApiMessages;
+import com.gameapi.common.exception.ApiException;
 import com.gameapi.common.model.dto.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
 import java.util.stream.Collectors;

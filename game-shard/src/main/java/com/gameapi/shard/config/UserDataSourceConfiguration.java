@@ -1,6 +1,6 @@
 package com.gameapi.shard.config;
 
-import com.gameapi.shard.HikariDataSources;
+import com.gameapi.shard.datasource.HikariDataSources;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

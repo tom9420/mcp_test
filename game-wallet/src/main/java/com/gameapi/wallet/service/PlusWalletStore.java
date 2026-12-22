@@ -1,10 +1,10 @@
 package com.gameapi.wallet.service;
 
-import com.gameapi.common.UtcTimes;
 import com.gameapi.common.enums.AccountStatus;
 import com.gameapi.common.enums.ApiMessages;
 import com.gameapi.common.enums.WalletCurrency;
-import com.gameapi.shard.WalletShardContext;
+import com.gameapi.common.util.UtcTimes;
+import com.gameapi.shard.context.WalletShardContext;
 import com.gameapi.wallet.mapper.WalletAccountMapper;
 import com.gameapi.wallet.mapper.WalletPreferenceMapper;
 import com.gameapi.wallet.mapper.WalletSummaryMapper;

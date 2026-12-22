@@ -1,4 +1,4 @@
-package com.gameapi.common;
+package com.gameapi.common.constant;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;

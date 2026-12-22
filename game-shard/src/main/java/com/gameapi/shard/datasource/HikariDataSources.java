@@ -1,4 +1,4 @@
-package com.gameapi.shard;
+package com.gameapi.shard.datasource;
 
 import com.gameapi.shard.config.UserDataSourceProperties;
 import com.gameapi.shard.config.WalletDataSourceProperties;

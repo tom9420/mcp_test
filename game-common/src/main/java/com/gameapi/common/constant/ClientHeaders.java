@@ -1,4 +1,4 @@
-package com.gameapi.common;
+package com.gameapi.common.constant;
 
 import java.util.Locale;
 import java.util.Set;

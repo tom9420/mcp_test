@@ -1,4 +1,4 @@
-package com.gameapi.shard;
+package com.gameapi.shard.datasource;
 
 import java.io.PrintWriter;
 import java.sql.Connection;

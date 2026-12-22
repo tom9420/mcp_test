@@ -484,11 +484,143 @@ SERVICE_NAMES = (
     "Generator.java",
 )
 ENUM_MARK = "/enums/"
+UNBOUNDED_FIELD = re.compile(
+    r"^(?!(?:private|protected|public)\b)"
+    r"(?:static\s+)?(?:final\s+)?(?:transient\s+)?(?:volatile\s+)?"
+    r"(HashMap|LinkedHashMap|HashSet|LinkedHashSet|CopyOnWriteArrayList|ArrayList|LinkedList)\s*<"
+)
+TOP_LEVEL_TYPE = re.compile(
+    r"(?m)^(?:public\s+|protected\s+|private\s+)?"
+    r"(?:abstract\s+|final\s+|static\s+|sealed\s+|non-sealed\s+)*"
+    r"(?:class|interface|enum|record)\s+\w+"
+)
 
 def report(msg):
     global fail
     print(f"REDLINE: {msg}")
     fail = True
+
+def strip_comments(text):
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        if text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        if text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+            continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+def count_top_level_types(text):
+    stripped = strip_comments(text)
+    depth = 0
+    count = 0
+    i = 0
+    n = len(stripped)
+    while i < n:
+        ch = stripped[i]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth = max(0, depth - 1)
+        elif depth == 0:
+            match = TOP_LEVEL_TYPE.match(stripped, i)
+            if match and (i == 0 or stripped[i - 1] == "\n"):
+                count += 1
+                i = match.end()
+                continue
+        i += 1
+    return count
+
+def has_package_private_unbounded_field(text):
+    stripped = strip_comments(text)
+    depth = 0
+    for raw_line in stripped.splitlines():
+        line = raw_line.strip()
+        if depth == 1 and UNBOUNDED_FIELD.search(line) and "(" not in line.split("=")[0]:
+            return True
+        depth += raw_line.count("{") - raw_line.count("}")
+        if depth < 0:
+            depth = 0
+    return False
+
+def finally_blocks(text):
+    blocks = []
+    start = 0
+    while True:
+        idx = text.find("finally", start)
+        if idx < 0:
+            break
+        brace = text.find("{", idx)
+        if brace < 0:
+            break
+        depth = 0
+        i = brace
+        while i < len(text):
+            if text[i] == "{":
+                depth += 1
+            elif text[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    blocks.append(text[brace : i + 1])
+                    start = i + 1
+                    break
+            i += 1
+        else:
+            break
+    return blocks
+
+def thread_local_set_without_finally_cleanup(text):
+    if "WalletShardContext.setUserId" not in text and not re.search(r"ThreadLocal\s*<", text):
+        return False
+    if "WalletShardContext.setUserId" not in text and ".set(" not in text:
+        return False
+    if "WalletShardContext.setUserId" in text or (
+        "ThreadLocal" in text and ".set(" in text and "class " in text and "setUserId" not in text
+    ):
+        blocks = finally_blocks(text)
+        if not blocks:
+            return "WalletShardContext.setUserId" in text
+        cleaned = any(".remove()" in block or ".clear()" in block or "WalletShardContext.clear()" in block for block in blocks)
+        return not cleaned
+    return False
+
+def module_root_package_dir(src_main):
+    cur = src_main
+    while True:
+        try:
+            entries = os.listdir(cur)
+        except FileNotFoundError:
+            return None
+        dirs = [name for name in entries if os.path.isdir(os.path.join(cur, name))]
+        javas = [name for name in entries if name.endswith(".java")]
+        if javas or len(dirs) != 1:
+            return cur
+        cur = os.path.join(cur, dirs[0])
+    return None
+
+for dirpath, dirnames, filenames in os.walk(root):
+    norm = dirpath.replace("\\", "/")
+    if "/target/" in norm or not norm.endswith("/src/main/java"):
+        continue
+    root_pkg = module_root_package_dir(dirpath)
+    if root_pkg is None:
+        continue
+    for name in os.listdir(root_pkg):
+        path = os.path.join(root_pkg, name)
+        if not name.endswith(".java") or not os.path.isfile(path):
+            continue
+        if name == "package-info.java" or name.endswith("Application.java"):
+            continue
+        rel = os.path.relpath(path, root).replace("\\", "/")
+        report(f"module root package must not contain scattered types: {rel}")
+
 
 for dirpath, _, filenames in os.walk(root):
     norm = dirpath.replace("\\", "/")
@@ -521,6 +653,8 @@ for dirpath, _, filenames in os.walk(root):
                 text,
             ):
                 report(f"unbounded member collection is forbidden in {rel}")
+            if has_package_private_unbounded_field(text):
+                report(f"unbounded package-private member collection is forbidden in {rel}")
             if "ConcurrentHashMap.newKeySet" in text:
                 report(f"unbounded ConcurrentHashMap.newKeySet is forbidden in {rel}")
             if re.search(r"Executors\.new(Fixed|Cached|Single|Scheduled)", text):
@@ -531,6 +665,12 @@ for dirpath, _, filenames in os.walk(root):
                 report(f"ThreadLocal must be removed in {rel}")
             if "WalletShardContext.setUserId" in text and "finally" not in text:
                 report(f"ThreadLocal must be removed in finally in {rel}")
+            if thread_local_set_without_finally_cleanup(text):
+                report(f"ThreadLocal must be removed in finally in {rel}")
+            if "@SneakyThrows" in text:
+                report(f"@SneakyThrows is forbidden in {rel}")
+            if count_top_level_types(text) > 1:
+                report(f"multiple top-level types in {rel}")
             if '.getMethod("getObject")' in text or ".getMethod(\"getObject\")" in text:
                 report(f"reflective getObject is forbidden in {rel}")
             if "Proxy.newProxyInstance" in text:

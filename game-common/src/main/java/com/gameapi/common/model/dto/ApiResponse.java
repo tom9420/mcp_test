@@ -1,7 +1,7 @@
 package com.gameapi.common.model.dto;
 
-import com.gameapi.common.UtcTimes;
 import com.gameapi.common.enums.ApiCodes;
+import com.gameapi.common.util.UtcTimes;
 import lombok.Getter;
 
 /**

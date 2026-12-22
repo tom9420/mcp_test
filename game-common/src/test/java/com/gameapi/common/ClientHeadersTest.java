@@ -3,6 +3,7 @@ package com.gameapi.common;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gameapi.common.constant.ClientHeaders;
 import org.junit.jupiter.api.Test;
 
 /** 客户端平台白名单验收。 */
