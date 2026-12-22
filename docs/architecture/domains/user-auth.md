@@ -1,0 +1,245 @@
+# 用户与认证领域地图
+
+- 基线：`main` = `8b25800931c96106feaee050070fe9d11d68e9ef`。
+- 表结构以 `sql/mysql/V1__user.sql` 为准。
+- 当前 Java 只读写其中一部分表。已建但尚未被业务代码使用的表单独标明。
+
+---
+
+## 1. 存储位置
+
+用户与认证表全部在独立库 `user_db`，不按 `user_id` 拆到 `wallet_xx`。
+
+初始化脚本：`scripts/init-logical-dbs.sh` 对 `user_db` 执行 `V1__user.sql`。回滚：`sql/mysql/R1__user.sql`。
+
+---
+
+## 2. 已实现的表、索引与唯一键
+
+### 2.1 `user_account`
+
+当前 Java 读写此表。
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `user_id` | `BIGINT NOT NULL` | 主键 |
+| `login_name` | `VARCHAR(64) NOT NULL` | |
+| `status` | `TINYINT NOT NULL DEFAULT 1` | 注释：1 正常 2 冻结 3 注销 |
+| `register_ip` | `VARCHAR(64) NULL` | |
+| `created_at` | `DATETIME(3) NOT NULL` | |
+| `updated_at` | `DATETIME(3) NOT NULL` | |
+
+| 索引 | 列 |
+|---|---|
+| `PRIMARY KEY` | `(user_id)` |
+| `UNIQUE KEY uk_login_name` | `(login_name)` |
+
+当前创建用户时写入 `user_id`、`login_name`、`status=1`、`created_at`、`updated_at`。`register_ip` 未写入。`AccountStatus` 枚举目前只定义 `NORMAL(1)`。
+
+### 2.2 `user_credential`
+
+当前 Java 在提供了非空密码时写入此表。
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `user_id` | `BIGINT NOT NULL` | 主键 |
+| `password_hash` | `VARCHAR(255) NOT NULL` | |
+| `password_algo` | `VARCHAR(32) NOT NULL DEFAULT 'argon2id'` | |
+| `updated_at` | `DATETIME(3) NOT NULL` | |
+
+| 索引 | 列 |
+|---|---|
+| `PRIMARY KEY` | `(user_id)` |
+
+无额外二级索引。明文密码不落库。
+
+### 2.3 `user_profile`
+
+当前 Java 在创建用户时插入空资料行。
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `user_id` | `BIGINT NOT NULL` | 主键 |
+| `nickname` | `VARCHAR(64) NULL` | |
+| `avatar_url` | `VARCHAR(255) NULL` | |
+| `updated_at` | `DATETIME(3) NOT NULL` | |
+
+| 索引 | 列 |
+|---|---|
+| `PRIMARY KEY` | `(user_id)` |
+
+当前插入只写 `user_id` 与 `updated_at`。没有资料查询或修改接口。
+
+### 2.4 `user_device`
+
+表已由 `V1__user.sql` 创建。当前没有对应 Entity、Mapper 或接口，业务代码不读写此表。
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `id` | `BIGINT NOT NULL AUTO_INCREMENT` | 主键 |
+| `user_id` | `BIGINT NOT NULL` | |
+| `device_id` | `VARCHAR(128) NOT NULL` | |
+| `platform` | `VARCHAR(32) NOT NULL` | |
+| `last_login_at` | `DATETIME(3) NULL` | |
+| `created_at` | `DATETIME(3) NOT NULL` | |
+
+| 索引 | 列 |
+|---|---|
+| `PRIMARY KEY` | `(id)` |
+| `UNIQUE KEY uk_user_device` | `(user_id, device_id)` |
+| `KEY idx_device_id` | `(device_id)` |
+
+### 2.5 `user_refresh_token`
+
+表已由 `V1__user.sql` 创建。当前没有对应 Entity、Mapper 或接口，业务代码不读写此表。现行访问 Token 是无状态 HMAC，不落此表。
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `id` | `BIGINT NOT NULL AUTO_INCREMENT` | 主键 |
+| `user_id` | `BIGINT NOT NULL` | |
+| `token_hash` | `CHAR(64) NOT NULL` | |
+| `device_id` | `VARCHAR(128) NOT NULL` | |
+| `expires_at` | `DATETIME(3) NOT NULL` | |
+| `revoked_at` | `DATETIME(3) NULL` | |
+| `created_at` | `DATETIME(3) NOT NULL` | |
+
+| 索引 | 列 |
+|---|---|
+| `PRIMARY KEY` | `(id)` |
+| `UNIQUE KEY uk_token_hash` | `(token_hash)` |
+| `KEY idx_user_device` | `(user_id, device_id)` |
+| `KEY idx_expires_at` | `(expires_at)` |
+
+---
+
+## 3. 已实现的 API
+
+统一响应信封字段：`code`、`message`、`data`、`serverTime`。`serverTime` 为 UTC+0。
+
+用户与认证接口的 JSON 字段目前是驼峰，例如 `loginName`、`userId`、`ttlSeconds`、`passwordSet`。这与钱包内部资金接口的蛇形字段不同。
+
+### 3.1 内部造数与签发
+
+这两条路径以 `/internal` 开头，需要 `X-Internal-Token`。它们不是公开注册或登录接口。`game-user` 的 `package-info` 写明完整注册接口不在本轮范围。
+
+#### `POST /internal/users`
+
+请求：
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `loginName` | 是 | 去空白后不可为空 |
+| `password` | 否 | 非空时写入 Argon2id 哈希 |
+
+成功 `data`：`userId`、`loginName`、`passwordSet`。
+
+行为：
+
+- 生成雪花 `user_id`。
+- 同一事务写入 `user_account` 与 `user_profile`；有密码时再写 `user_credential`。
+- `login_name` 冲突返回 409。
+- 凭证插入失败时整笔回滚，不留下账户行。`MysqlUserWalletStoreTest` 覆盖该回滚。
+
+#### `POST /internal/auth/token`
+
+请求：
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `userId` | 是 | 必须为正数 |
+| `ttlSeconds` | 否 | 若提供，范围为 1 到 86400；缺省用 `game.auth.token-ttl-seconds`，配置默认 7200 |
+
+成功 `data`：`userId`、`token`。
+
+用户不存在返回 404。
+
+### 3.2 C 端登录态探测
+
+#### `GET /api/auth/session`
+
+- 需要 C 端 Header：`X-Client-Platform`、`X-App-Version`、`X-Device-Id`。
+- 需要 `Authorization: Bearer <token>`。
+- 成功 `data`：`userId`。
+- 缺 Token、Token 非法：401。
+- Token 过期：401，`code = TOKEN_EXPIRED`。
+
+该接口只验收 Token，不返回资料。
+
+### 3.3 尚未实现的认证能力
+
+下列能力在需求材料中出现过，但当前仓库没有对应 Controller：
+
+- 验证码发送与校验
+- 手机号 / 邮箱注册
+- 手机验证码登录、邮箱验证码登录、邮箱密码登录
+- 第三方登录
+- 绑定手机号
+- 设置或找回邮箱密码
+- 刷新 Token、吊销 Token、设备绑定
+
+`PasswordHasher.matches` 已实现，但当前没有登录接口调用它。
+
+---
+
+## 4. 认证规则
+
+### 4.1 C 端 Header
+
+所有 `/api/**` 请求都要带：
+
+| Header | 规则 |
+|---|---|
+| `X-Client-Platform` | 必填；只接受 `h5` / `android` / `ios`（比较前 trim 并转小写） |
+| `X-App-Version` | 必填 |
+| `X-Device-Id` | 必填 |
+
+缺 Header 返回 400，`MISSING_CLIENT_HEADER`。平台非法返回 400，`INVALID_PLATFORM`。
+
+`/api/internal/**` 不走 C 端 Header 过滤器，改走内部 Token。
+
+### 4.2 内部 Token
+
+- Header 名：`X-Internal-Token`。
+- 配置项：`game.internal.token`，来自环境变量 `GAME_INTERNAL_TOKEN`。
+- 保护规范化后的 `/internal/**` 与 `/api/internal/**`。
+- 路径规范化：URL 解码、去掉 `;` 矩阵参数、折叠重复 `/`。
+- Token 比较：`MessageDigest.isEqual`。
+- 缺失或错误 Token：401，且不执行业务。
+- 非测试启动时，内部 Token 或 `GAME_AUTH_TOKEN_SECRET` 为空则启动失败。
+
+路径前缀匹配本身使用普通字符串比较，不是常量时间比较。
+
+### 4.3 访问 Token
+
+- 算法：HMAC-SHA256。
+- 载荷：`userId.expiryEpochMilli`，再做 URL-safe Base64。
+- 形态：`body.signature`。
+- 签名比较：`MessageDigest.isEqual`。
+- 过期判断：当前 UTC 毫秒 `>=` 过期毫秒即视为过期。
+- 校验通过后还要确认 `user_account` 中该用户仍存在；不存在则 401。
+- 当前不检查 `user_account.status` 是否为冻结或注销。
+- 当前不把 Token 写入 `user_refresh_token`，也没有服务端吊销名单。
+
+### 4.4 密码
+
+- 算法：Argon2id。
+- 参数：迭代 3、内存 16384 KB、并行度 1、盐 16 字节、哈希 32 字节。
+- 存储格式：`argon2id$<iterations>$<memoryKb>$<salt>$<hash>`。
+- `password_algo` 写入 `argon2id`。
+- 内部创建时密码可空；空密码不写 `user_credential`。
+
+### 4.5 用户 ID
+
+- `user_id` 由 `SnowflakeIdGenerator` 生成。
+- 工作节点来自必填配置 `game.user.id-worker-id`。
+
+---
+
+## 5. 与需求的差异
+
+| 点 | 当前代码 |
+|---|---|
+| 完整注册登录 | 未实现。只有内部造数、内部签发 Token、登录态探测。 |
+| `user_device` / `user_refresh_token` | 表已建，代码未用。 |
+| 登录后校验账户冻结/注销 | 未做。只确认用户行存在。 |
+| 内部路径常量时间比较 | 路径已规范化；比较不是常量时间。Token 比较是常量时间。 |
