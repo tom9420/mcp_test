@@ -18,18 +18,13 @@ management:
         include: health,info
 
 game:
-  runtime:
-    allow-memory-store: false
   user:
-    store: jdbc
-    id-worker-id: ${GAME_USER_ID_WORKER_ID:1}
+    id-worker-id: ${GAME_USER_ID_WORKER_ID}
   auth:
     token-secret: ${GAME_AUTH_TOKEN_SECRET:}
     token-ttl-seconds: 7200
   internal:
     token: ${GAME_INTERNAL_TOKEN:}
-  kyc:
-    hard-check-enabled: false
   user-db:
     # jdbc-url / username / password come from GAME_USER_DB_* environment variables.
     maximum-pool-size: 16

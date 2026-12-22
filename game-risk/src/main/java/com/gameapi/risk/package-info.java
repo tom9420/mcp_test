@@ -1,2 +1,2 @@
-/** Scaffold placeholder for game-risk. No business API in SCAFFOLD_ONLY. */
+/** 风控模块包。当前仅保留 Maven 模块骨架。 */
 package com.gameapi.risk;

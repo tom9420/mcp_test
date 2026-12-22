@@ -1,2 +1,2 @@
-/** User accounts, credentials, and access tokens. Registration APIs are out of this batch. */
+/** 用户账户、凭证与访问 Token。完整注册接口不在本轮范围。 */
 package com.gameapi.user;

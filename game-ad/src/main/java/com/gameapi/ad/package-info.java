@@ -1,2 +1,2 @@
-/** Scaffold placeholder for game-ad. No business API in SCAFFOLD_ONLY. */
+/** 广告模块包。当前仅保留 Maven 模块骨架。 */
 package com.gameapi.ad;

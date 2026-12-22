@@ -10,19 +10,36 @@
     <property name="ignorePattern" value="^package|^import|https?://"/>
   </module>
   <module name="FileTabCharacter"/>
+  <module name="FileLength">
+    <property name="max" value="800"/>
+  </module>
   <module name="RegexpSingleline">
     <property name="format" value="JdbcTemplate"/>
     <property name="message" value="Business/DAO must not use JdbcTemplate"/>
   </module>
+  <module name="RegexpMultiline">
+    <property name="format" value="\n[ \t]*\r?\n[ \t]*\r?\n"/>
+    <property name="message" value="Consecutive blank lines are forbidden"/>
+  </module>
   <module name="TreeWalker">
     <module name="AvoidStarImport"/>
     <module name="UnusedImports"/>
+    <module name="ImportOrder">
+      <property name="option" value="under"/>
+      <property name="ordered" value="true"/>
+      <property name="separated" value="false"/>
+      <property name="sortStaticImportsAlphabetically" value="true"/>
+    </module>
     <module name="NeedBraces"/>
     <module name="EqualsHashCode"/>
     <module name="MagicNumber">
       <property name="ignoreNumbers" value="-1, 0, 1"/>
-      <property name="ignoreAnnotation" value="true"/>
-      <property name="ignoreFieldDeclaration" value="true"/>
+      <property name="ignoreFieldDeclaration" value="false"/>
+      <property name="ignoreAnnotation" value="false"/>
+      <property name="ignoreHashCodeMethod" value="false"/>
+    </module>
+    <module name="IllegalImport">
+      <property name="illegalPkgs" value="org.springframework.jdbc.core"/>
     </module>
     <module name="ConstantName"/>
     <module name="LocalFinalVariableName"/>
@@ -38,6 +55,7 @@
     </module>
     <module name="EmptyLineSeparator">
       <property name="allowNoEmptyLineBetweenFields" value="true"/>
+      <property name="allowMultipleEmptyLines" value="false"/>
     </module>
     <module name="WhitespaceAround"/>
     <module name="WhitespaceAfter"/>
@@ -73,6 +91,28 @@
     </module>
     <module name="NestedTryDepth">
       <property name="max" value="2"/>
+    </module>
+    <module name="MethodLength">
+      <property name="max" value="80"/>
+    </module>
+    <module name="ParameterNumber">
+      <property name="max" value="5"/>
+    </module>
+    <module name="CyclomaticComplexity">
+      <property name="max" value="10"/>
+    </module>
+    <module name="MissingJavadocType">
+      <property name="scope" value="public"/>
+    </module>
+    <module name="MissingJavadocMethod">
+      <property name="scope" value="public"/>
+      <property name="allowMissingPropertyJavadoc" value="true"/>
+    </module>
+    <module name="JavadocMethod">
+      <property name="accessModifiers" value="public"/>
+    </module>
+    <module name="JavadocVariable">
+      <property name="scope" value="public"/>
     </module>
     <module name="RegexpSinglelineJava">
       <property name="format" value="System\.out\.print"/>

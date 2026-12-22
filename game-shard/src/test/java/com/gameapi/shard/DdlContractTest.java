@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
+/** DDL 合同约束验收。 */
 class DdlContractTest {
 
     @Test
@@ -16,14 +17,12 @@ class DdlContractTest {
 
     @Test
     void cancelAndRollbackRequireVendorRef() throws Exception {
-        assertTrue(walletDdl().contains(
-                "action IN ('CANCEL', 'ROLLBACK') AND ref_vendor_tx_id IS NOT NULL"));
+        assertTrue(walletDdl().contains("action IN ('CANCEL', 'ROLLBACK') AND ref_vendor_tx_id IS NOT" + " NULL"));
     }
 
     @Test
     void betAndPayoutRequireNullVendorRef() throws Exception {
-        assertTrue(walletDdl().contains(
-                "action IN ('BET', 'PAYOUT') AND ref_vendor_tx_id IS NULL"));
+        assertTrue(walletDdl().contains("action IN ('BET', 'PAYOUT') AND ref_vendor_tx_id IS NULL"));
     }
 
     @Test

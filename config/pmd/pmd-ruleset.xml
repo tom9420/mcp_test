@@ -3,7 +3,7 @@
          xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
-  <description>Custom PMD ruleset for game-api. Not the stock quickstart ruleset.</description>
+  <description>Custom PMD ruleset for game-api. Not the stock quickstart ruleset. Clean-code round keeps every previous rule, restores UnnecessaryFullyQualifiedName, and adds the design category.</description>
   <rule ref="category/java/bestpractices.xml">
     <exclude name="UnitTestContainsTooManyAsserts"/>
     <exclude name="UnitTestAssertionsShouldIncludeMessage"/>
@@ -28,7 +28,19 @@
     <exclude name="LocalVariableCouldBeFinal"/>
     <exclude name="ShortMethodName"/>
     <exclude name="ShortClassName"/>
-    <exclude name="UnnecessaryFullyQualifiedName"/>
     <exclude name="UseExplicitTypes"/>
+  </rule>
+  <!-- UseEqualsToCompareStrings stays on via category/java/errorprone.xml.
+       Maven PMD 7.7 has no UnnecessaryWarningSuppression rule; unused suppressions
+       are fail-closed by scripts/check-java-redlines.sh. -->
+  <rule ref="category/java/performance.xml"/>
+  <rule ref="category/java/design.xml">
+    <exclude name="LoosePackageCoupling"/>
+  </rule>
+  <rule ref="category/java/design.xml/LoosePackageCoupling">
+    <properties>
+      <property name="packages" value="com.gameapi.user.mapper,com.gameapi.wallet.mapper"/>
+      <property name="classes" value="com.gameapi.user.mapper.UserAccountMapper,com.gameapi.user.mapper.UserCredentialMapper,com.gameapi.user.mapper.UserProfileMapper,com.gameapi.wallet.mapper.WalletAccountMapper,com.gameapi.wallet.mapper.WalletPreferenceMapper,com.gameapi.wallet.mapper.WalletSummaryMapper"/>
+    </properties>
   </rule>
 </ruleset>

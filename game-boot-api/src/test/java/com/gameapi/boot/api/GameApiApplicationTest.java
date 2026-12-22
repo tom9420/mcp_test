@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 
+/** 启动上下文加载验收。 */
 @SpringBootTest
 class GameApiApplicationTest {
 

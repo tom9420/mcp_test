@@ -3,11 +3,18 @@ package com.gameapi.boot.debit;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+/** 扣款服务启动类。本模块保留现有骨架，本轮不新增业务接口。 */
 @SpringBootApplication(scanBasePackages = "com.gameapi")
-public class DebitApiApplication {
+public final class DebitApiApplication {
     private DebitApiApplication() {
+        // 禁止实例化。
     }
 
+    /**
+     * 启动应用。
+     *
+     * @param args 启动参数
+     */
     public static void main(String[] args) {
         SpringApplication.run(DebitApiApplication.class, args);
     }

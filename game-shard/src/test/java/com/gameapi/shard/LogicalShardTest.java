@@ -4,14 +4,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gameapi.shard.model.QualifiedTable;
+import com.gameapi.shard.routing.LogicalShard;
+import com.gameapi.shard.routing.PhysicalShardMapping;
 import org.junit.jupiter.api.Test;
 
+/** 逻辑分片与物理映射验收。 */
 class LogicalShardTest {
 
     private static final long SAMPLE_USER_ID = 123456789L;
+
     private static final int LAST_PRIMARY0_SHARD = 31;
+
     private static final int FIRST_PRIMARY1_SHARD = 32;
+
     private static final int LAST_SHARD = 63;
+
     private static final int FIRST_PERIOD_ROUTE_COUNT = 64;
 
     @Test
@@ -46,7 +54,9 @@ class LogicalShardTest {
 
     @Test
     void firstPeriodRouteTableHasSixtyFourEntries() {
-        assertEquals(FIRST_PERIOD_ROUTE_COUNT, PhysicalShardMapping.firstPeriodRoutes().size());
+        assertEquals(
+                FIRST_PERIOD_ROUTE_COUNT,
+                PhysicalShardMapping.firstPeriodRoutes().size());
     }
 
     @Test

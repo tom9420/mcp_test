@@ -14,14 +14,18 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Confirm Docker for Testcontainers
+        run: docker info
       - name: Test
-        run: mvn -q -DskipTests=false test
+        run: mvn -DskipTests=false test
       - name: Install reactor artifacts for plugin goals
-        run: mvn -q -DskipTests -Dcheckstyle.skip=true -Dpmd.skip=true install
+        run: mvn -DskipTests -Dcheckstyle.skip=true -Dpmd.skip=true install
+      - name: Spotless
+        run: mvn spotless:check
       - name: Checkstyle (custom config/checkstyle/checkstyle.xml)
-        run: mvn -q checkstyle:check
+        run: mvn checkstyle:check
       - name: PMD (custom config/pmd/pmd-ruleset.xml)
-        run: mvn -q pmd:check
+        run: mvn pmd:check
       - name: Java redlines
         run: bash scripts/check-java-redlines.sh
       - name: Install Gitleaks and Trivy

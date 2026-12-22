@@ -5,10 +5,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 export PATH="${HOME}/.local/bin:${PATH}"
 
-mvn -q -DskipTests=false test
-mvn -q -DskipTests -Dcheckstyle.skip=true -Dpmd.skip=true install
-mvn -q checkstyle:check
-mvn -q pmd:check
+mvn -DskipTests=false test
+mvn -DskipTests -Dcheckstyle.skip=true -Dpmd.skip=true install
+mvn spotless:check
+mvn checkstyle:check
+mvn pmd:check
 bash "$ROOT/scripts/check-java-redlines.sh"
 
 if command -v gitleaks >/dev/null 2>&1; then

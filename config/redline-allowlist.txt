@@ -1,0 +1,5 @@
+game-shard/src/main/java/com/gameapi/shard/datasource/CatalogGuardConnection.java
+game-shard/src/main/java/com/gameapi/shard/datasource/CatalogGuardDataSource.java
+game-shard/src/main/java/com/gameapi/shard/datasource/CatalogGuardSession.java
+game-shard/src/main/java/com/gameapi/shard/datasource/CatalogGuardStatements.java
+game-shard/src/main/java/com/gameapi/shard/datasource/CatalogGuardCalls.java
