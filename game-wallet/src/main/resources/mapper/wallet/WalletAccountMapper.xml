@@ -9,4 +9,51 @@
       (#{userId}, #{currency}, 0, 0, 0, #{status}, #{now}, #{now})
     ON DUPLICATE KEY UPDATE user_id = user_id
   </insert>
+  <select id="lockAccount" resultType="com.gameapi.wallet.model.dto.WalletAccountLockRow">
+    SELECT user_id AS userId, currency, available, frozen, status
+    FROM wallet_account
+    WHERE user_id = #{userId} AND currency = #{currency}
+    FOR UPDATE
+  </select>
+  <update id="creditAvailable">
+    UPDATE wallet_account
+    SET available = available + #{amount},
+        version = version + 1,
+        updated_at = #{now}
+    WHERE user_id = #{userId}
+      AND currency = #{currency}
+      AND status = #{status}
+  </update>
+  <update id="debitAvailable">
+    UPDATE wallet_account
+    SET available = available - #{amount},
+        version = version + 1,
+        updated_at = #{now}
+    WHERE user_id = #{userId}
+      AND currency = #{currency}
+      AND status = #{status}
+      AND available &gt;= #{amount}
+  </update>
+  <update id="holdAvailable">
+    UPDATE wallet_account
+    SET available = available - #{amount},
+        frozen = frozen + #{amount},
+        version = version + 1,
+        updated_at = #{now}
+    WHERE user_id = #{userId}
+      AND currency = #{currency}
+      AND status = #{status}
+      AND available &gt;= #{amount}
+  </update>
+  <update id="releaseFrozen">
+    UPDATE wallet_account
+    SET available = available + #{amount},
+        frozen = frozen - #{amount},
+        version = version + 1,
+        updated_at = #{now}
+    WHERE user_id = #{userId}
+      AND currency = #{currency}
+      AND status = #{status}
+      AND frozen &gt;= #{amount}
+  </update>
 </mapper>

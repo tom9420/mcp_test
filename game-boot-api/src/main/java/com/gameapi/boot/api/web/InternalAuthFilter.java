@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 对规范化后的 {@code /internal/**} 路径要求 {@code X-Internal-Token}。 */
+/** 对规范化后的 {@code /internal/**} 与 {@code /api/internal/**} 路径要求 {@code X-Internal-Token}。 */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + InternalAuthFilter.ORDER_OFFSET)
 public class InternalAuthFilter extends OncePerRequestFilter {
@@ -54,7 +54,8 @@ public class InternalAuthFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = RequestPaths.normalize(request.getRequestURI());
-        return !RequestPaths.matchesPrefix(path, RequestPaths.INTERNAL_PREFIX);
+        return !RequestPaths.matchesPrefix(path, RequestPaths.INTERNAL_PREFIX)
+                && !RequestPaths.matchesPrefix(path, RequestPaths.API_INTERNAL_PREFIX);
     }
 
     /**

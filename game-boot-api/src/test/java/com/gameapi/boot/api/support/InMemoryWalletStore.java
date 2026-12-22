@@ -66,4 +66,13 @@ public final class InMemoryWalletStore implements WalletStore {
         wallets.put(userId, next);
         return next;
     }
+
+    /**
+     * 覆盖内存快照，仅供测试资金动作写回。
+     *
+     * @param snapshot 新快照
+     */
+    public void replace(WalletSnapshot snapshot) {
+        wallets.put(snapshot.getUserId(), snapshot);
+    }
 }

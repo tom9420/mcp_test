@@ -24,6 +24,16 @@ public enum ApiCodes {
     CONFLICT,
     /** 钱包摘要读取失败。 */
     WALLET_SUMMARY_FAILED,
+    /** 钱包账户不存在。 */
+    WALLET_ACCOUNT_NOT_FOUND,
+    /** 可用余额不足。 */
+    INSUFFICIENT_BALANCE,
+    /** 冻结记录不存在。 */
+    HOLD_NOT_FOUND,
+    /** 释放金额超过剩余锁定。 */
+    RELEASE_EXCEEDS_HOLD,
+    /** 同一幂等键与首次请求不一致。 */
+    IDEMPOTENCY_CONFLICT,
     /** 未预期内部错误。 */
     INTERNAL_ERROR
 }

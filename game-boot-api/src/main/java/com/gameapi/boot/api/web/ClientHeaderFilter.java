@@ -41,7 +41,8 @@ public class ClientHeaderFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = RequestPaths.normalize(request.getRequestURI());
-        return !RequestPaths.matchesPrefix(path, RequestPaths.API_PREFIX);
+        return RequestPaths.matchesPrefix(path, RequestPaths.API_INTERNAL_PREFIX)
+                || !RequestPaths.matchesPrefix(path, RequestPaths.API_PREFIX);
     }
 
     /**
