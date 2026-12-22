@@ -1,0 +1,37 @@
+package com.gameapi.user.config;
+
+import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
+import com.gameapi.shard.config.UserDataSourceProperties;
+import javax.sql.DataSource;
+import lombok.SneakyThrows;
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.mybatis.spring.annotation.MapperScan;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/** 用户库 MyBatis-Plus 会话。仅在用户数据源存在时生效。 */
+@Configuration
+@ConditionalOnProperty(prefix = UserDataSourceProperties.PREFIX, name = "jdbc-url")
+@MapperScan(basePackages = "com.gameapi.user.mapper", sqlSessionFactoryRef = "userSqlSessionFactory")
+public class UserMybatisConfiguration {
+
+    /**
+     * 创建用户库 SqlSessionFactory。
+     *
+     * @param userDataSource 用户库数据源
+     * @return SqlSessionFactory
+     */
+    @Bean
+    @SneakyThrows
+    public SqlSessionFactory userSqlSessionFactory(@Qualifier("userDataSource") DataSource userDataSource) {
+        MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
+        factory.setDataSource(userDataSource);
+        SqlSessionFactory sessionFactory = factory.getObject();
+        if (sessionFactory == null) {
+            throw new IllegalStateException("user sql session factory missing");
+        }
+        return sessionFactory;
+    }
+}

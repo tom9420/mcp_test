@@ -9,19 +9,14 @@ import org.junit.jupiter.api.Test;
 /** 逻辑分片与物理映射验收。 */
 class LogicalShardTest {
 
-    /** SAMPLE_USER_ID。 */
     private static final long SAMPLE_USER_ID = 123456789L;
 
-    /** LAST_PRIMARY0_SHARD。 */
     private static final int LAST_PRIMARY0_SHARD = 31;
 
-    /** FIRST_PRIMARY1_SHARD。 */
     private static final int FIRST_PRIMARY1_SHARD = 32;
 
-    /** LAST_SHARD。 */
     private static final int LAST_SHARD = 63;
 
-    /** FIRST_PERIOD_ROUTE_COUNT。 */
     private static final int FIRST_PERIOD_ROUTE_COUNT = 64;
 
     @Test

@@ -9,9 +9,4 @@
       (#{userId}, #{currency}, 0, 0, 0, #{status}, #{now}, #{now})
     ON DUPLICATE KEY UPDATE user_id = user_id
   </insert>
-  <select id="findByUserAndCurrency" resultType="com.gameapi.wallet.entity.WalletAccountEntity">
-    SELECT user_id, currency, available, frozen, version, status, created_at, updated_at
-    FROM wallet_account
-    WHERE user_id = #{userId} AND currency = #{currency}
-  </select>
 </mapper>

@@ -7,9 +7,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.gameapi.common.ApiCodes;
-import com.gameapi.common.ApiMessages;
 import com.gameapi.common.ClientHeaders;
+import com.gameapi.common.enums.ApiCodes;
+import com.gameapi.common.enums.ApiMessages;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,13 +24,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @AutoConfigureMockMvc
 class ClientHeaderAndUtcTest {
 
-    /** TIME_PATH。 */
     private static final String TIME_PATH = "/api/system/time";
 
-    /** CODE_PATH。 */
     private static final String CODE_PATH = "$.code";
 
-    /** mockMvc。 */
     @Autowired
     private MockMvc mockMvc;
 

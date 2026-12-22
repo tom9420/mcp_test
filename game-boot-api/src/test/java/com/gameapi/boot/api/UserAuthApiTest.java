@@ -9,12 +9,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.gameapi.common.ApiCodes;
 import com.gameapi.common.AuthHeaders;
 import com.gameapi.common.ClientHeaders;
-import com.gameapi.user.AccessTokenService;
-import com.gameapi.user.PasswordHasher;
-import com.gameapi.user.UserAccountService;
+import com.gameapi.common.enums.ApiCodes;
+import com.gameapi.user.service.AccessTokenService;
+import com.gameapi.user.service.PasswordHasher;
+import com.gameapi.user.service.UserStore;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,31 +31,23 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @AutoConfigureMockMvc
 class UserAuthApiTest {
 
-    /** PASSWORD。 */
     private static final String PASSWORD = "Secret123";
 
-    /** INTERNAL_TOKEN。 */
     private static final String INTERNAL_TOKEN = "test-internal-token";
 
-    /** TOKEN_TTL_SECONDS。 */
     private static final long TOKEN_TTL_SECONDS = 60L;
 
-    /** EXPIRED_TTL_SECONDS。 */
     private static final long EXPIRED_TTL_SECONDS = -5L;
 
-    /** mockMvc。 */
     @Autowired
     private MockMvc mockMvc;
 
-    /** userAccountService。 */
     @Autowired
-    private UserAccountService userAccountService;
+    private UserStore userStore;
 
-    /** passwordHasher。 */
     @Autowired
     private PasswordHasher passwordHasher;
 
-    /** accessTokenService。 */
     @Autowired
     private AccessTokenService accessTokenService;
 
@@ -87,26 +79,26 @@ class UserAuthApiTest {
     @Test
     void storedPasswordIsNotPlaintext() throws Exception {
         long userId = createUser("seed-user-3", PASSWORD);
-        assertNotEquals(PASSWORD, userAccountService.storedPasswordHash(userId));
+        assertNotEquals(PASSWORD, storedHash(userId));
     }
 
     @Test
     void storedPasswordIsSlowHash() throws Exception {
         long userId = createUser("seed-user-4", PASSWORD);
-        assertTrue(passwordHasher.isSlowHash(userAccountService.storedPasswordHash(userId)));
+        assertTrue(passwordHasher.isSlowHash(storedHash(userId)));
     }
 
     @Test
     void storedPasswordMatchesOriginal() throws Exception {
         long userId = createUser("seed-user-5", PASSWORD);
-        String stored = userAccountService.storedPasswordHash(userId);
+        String stored = storedHash(userId);
         assertTrue(passwordHasher.matches(PASSWORD, stored));
     }
 
     @Test
     void storedPasswordDoesNotContainPlaintext() throws Exception {
         long userId = createUser("seed-user-6", PASSWORD);
-        assertFalse(userAccountService.storedPasswordHash(userId).contains(PASSWORD));
+        assertFalse(storedHash(userId).contains(PASSWORD));
     }
 
     @Test
@@ -118,6 +110,10 @@ class UserAuthApiTest {
                 .andExpect(jsonPath("$.code").value(ApiCodes.UNAUTHORIZED.name()))
                 .andReturn();
         assertEquals(HttpStatus.UNAUTHORIZED.value(), rejected.getResponse().getStatus());
+    }
+
+    private String storedHash(long userId) {
+        return userStore.findPasswordHash(userId).orElse(null);
     }
 
     private long createUser(String loginName, String password) throws Exception {

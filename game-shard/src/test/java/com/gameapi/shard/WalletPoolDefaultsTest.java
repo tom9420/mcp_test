@@ -3,21 +3,19 @@ package com.gameapi.shard;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gameapi.shard.config.UserDataSourceProperties;
+import com.gameapi.shard.config.WalletDataSourceProperties;
 import org.junit.jupiter.api.Test;
 
 /** 钱包连接池默认值验收。 */
 class WalletPoolDefaultsTest {
 
-    /** MIN_POOL。 */
     private static final int MIN_POOL = 32;
 
-    /** MAX_POOL。 */
     private static final int MAX_POOL = 64;
 
-    /** EXPECTED_POOL。 */
     private static final int EXPECTED_POOL = 48;
 
-    /** EXPECTED_TIMEOUT_MS。 */
     private static final long EXPECTED_TIMEOUT_MS = 8000L;
 
     @Test

@@ -34,5 +34,13 @@
        Maven PMD 7.7 has no UnnecessaryWarningSuppression rule; unused suppressions
        are fail-closed by scripts/check-java-redlines.sh. -->
   <rule ref="category/java/performance.xml"/>
-  <rule ref="category/java/design.xml"/>
+  <rule ref="category/java/design.xml">
+    <exclude name="LoosePackageCoupling"/>
+  </rule>
+  <rule ref="category/java/design.xml/LoosePackageCoupling">
+    <properties>
+      <property name="packages" value="com.gameapi.user.mapper,com.gameapi.wallet.mapper"/>
+      <property name="classes" value="com.gameapi.user.mapper.UserAccountMapper,com.gameapi.user.mapper.UserCredentialMapper,com.gameapi.user.mapper.UserProfileMapper,com.gameapi.wallet.mapper.WalletAccountMapper,com.gameapi.wallet.mapper.WalletPreferenceMapper,com.gameapi.wallet.mapper.WalletSummaryMapper"/>
+    </properties>
+  </rule>
 </ruleset>

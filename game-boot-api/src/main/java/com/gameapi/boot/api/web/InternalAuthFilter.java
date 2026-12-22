@@ -1,11 +1,10 @@
 package com.gameapi.boot.api.web;
 
-import com.gameapi.common.ApiCodes;
-import com.gameapi.common.ApiMessages;
-import com.gameapi.common.ApiResponse;
 import com.gameapi.common.AuthHeaders;
 import com.gameapi.common.RequestPaths;
-import jakarta.annotation.PostConstruct;
+import com.gameapi.common.enums.ApiCodes;
+import com.gameapi.common.enums.ApiMessages;
+import com.gameapi.common.model.dto.ApiResponse;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,7 +12,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -26,30 +24,24 @@ import tools.jackson.databind.json.JsonMapper;
 /** 对规范化后的 {@code /internal/**} 路径要求 {@code X-Internal-Token}。 */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + InternalAuthFilter.ORDER_OFFSET)
-@RequiredArgsConstructor
 public class InternalAuthFilter extends OncePerRequestFilter {
 
-    /** 相对最高优先级的顺序偏移。 */
     static final int ORDER_OFFSET = 5;
 
-    /** JSON 写出器。 */
     private final JsonMapper jsonMapper;
-
-    /** 配置中的内部 Token。 */
-    @Value("${game.internal.token:}")
-    private String configuredToken;
-
-    /** 期望的内部 Token 字节。 */
-    private byte[] expectedToken;
+    private final byte[] expectedToken;
 
     /**
-     * 启动时校验内部 Token 已配置。
+     * 构造内部鉴权过滤器。
+     *
+     * @param jsonMapper JSON 写出器
+     * @param configuredToken 配置中的内部 Token
      */
-    @PostConstruct
-    void initExpectedToken() {
+    public InternalAuthFilter(JsonMapper jsonMapper, @Value("${game.internal.token:}") String configuredToken) {
         if (configuredToken == null || configuredToken.isBlank()) {
             throw new IllegalStateException("game.internal.token is required");
         }
+        this.jsonMapper = jsonMapper;
         this.expectedToken = configuredToken.getBytes(StandardCharsets.UTF_8);
     }
 

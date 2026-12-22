@@ -11,7 +11,6 @@ import org.springframework.context.ApplicationContext;
 @SpringBootTest
 class DebitApiApplicationTest {
 
-    /** applicationContext。 */
     @Autowired
     private ApplicationContext applicationContext;
 

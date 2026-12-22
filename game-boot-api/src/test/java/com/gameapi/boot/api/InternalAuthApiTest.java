@@ -5,8 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.gameapi.common.ApiCodes;
 import com.gameapi.common.AuthHeaders;
+import com.gameapi.common.enums.ApiCodes;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,25 +23,18 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 @AutoConfigureMockMvc
 class InternalAuthApiTest {
 
-    /** INTERNAL_TOKEN。 */
     private static final String INTERNAL_TOKEN = "test-internal-token";
 
-    /** WRONG_TOKEN。 */
     private static final String WRONG_TOKEN = "wrong-internal-token";
 
-    /** INTERNAL_USERS。 */
     private static final String INTERNAL_USERS = "/internal/users";
 
-    /** ENCODED_INTERNAL_USERS。 */
     private static final String ENCODED_INTERNAL_USERS = "/%69nternal/users";
 
-    /** SEMICOLON_INTERNAL_USERS。 */
     private static final String SEMICOLON_INTERNAL_USERS = "/internal;/users";
 
-    /** DOUBLE_SLASH_INTERNAL_USERS。 */
     private static final String DOUBLE_SLASH_INTERNAL_USERS = "//internal/users";
 
-    /** mockMvc。 */
     @Autowired
     private MockMvc mockMvc;
 

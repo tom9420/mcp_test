@@ -6,12 +6,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.gameapi.common.ApiCodes;
+import com.gameapi.boot.api.support.InMemoryWalletStore;
 import com.gameapi.common.AuthHeaders;
 import com.gameapi.common.ClientHeaders;
-import com.gameapi.common.WalletCurrency;
-import com.gameapi.wallet.InMemoryWalletStore;
-import com.gameapi.wallet.WalletStore;
+import com.gameapi.common.enums.ApiCodes;
+import com.gameapi.common.enums.WalletCurrency;
+import com.gameapi.wallet.service.WalletStore;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -29,20 +29,15 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @AutoConfigureMockMvc
 class WalletApiTest {
 
-    /** GC_BALANCE。 */
     private static final String GC_BALANCE = "$.data.gcBalance";
 
-    /** INTERNAL_TOKEN。 */
     private static final String INTERNAL_TOKEN = "test-internal-token";
 
-    /** TOKEN_TTL_SECONDS。 */
     private static final long TOKEN_TTL_SECONDS = 60L;
 
-    /** mockMvc。 */
     @Autowired
     private MockMvc mockMvc;
 
-    /** walletStore。 */
     @Autowired
     private WalletStore walletStore;
 

@@ -1,6 +1,6 @@
 package com.gameapi.wallet.mapper;
 
-import com.gameapi.wallet.WalletSummaryRow;
+import com.gameapi.wallet.model.dto.WalletSummaryRow;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 

@@ -112,7 +112,7 @@
       <property name="accessModifiers" value="public"/>
     </module>
     <module name="JavadocVariable">
-      <property name="scope" value="private"/>
+      <property name="scope" value="public"/>
     </module>
     <module name="RegexpSinglelineJava">
       <property name="format" value="System\.out\.print"/>

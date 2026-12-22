@@ -1,7 +1,7 @@
 package com.gameapi.wallet.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.gameapi.wallet.entity.WalletAccountEntity;
+import com.gameapi.wallet.model.entity.WalletAccountEntity;
 import java.time.LocalDateTime;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -24,13 +24,4 @@ public interface WalletAccountMapper extends BaseMapper<WalletAccountEntity> {
             @Param("currency") String currency,
             @Param("status") int status,
             @Param("now") LocalDateTime now);
-
-    /**
-     * 按用户与币种查询账户。
-     *
-     * @param userId 用户 ID
-     * @param currency 币种代码
-     * @return 账户行
-     */
-    WalletAccountEntity findByUserAndCurrency(@Param("userId") long userId, @Param("currency") String currency);
 }

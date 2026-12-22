@@ -1,5 +1,6 @@
 package com.gameapi.shard;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -12,7 +13,6 @@ public final class PhysicalShardMapping {
     /** 主库 1 标识。 */
     public static final String PRIMARY_1 = "wallet-primary-1";
 
-    /** FIRST_PERIOD_PRIMARY0_SHARDS。 */
     private static final int FIRST_PERIOD_PRIMARY0_SHARDS = 32;
 
     private PhysicalShardMapping() {
@@ -50,6 +50,6 @@ public final class PhysicalShardMapping {
         for (int i = 0; i < LogicalShard.COUNT; i++) {
             routes.put(LogicalShard.databaseName(i), primaryId(i));
         }
-        return routes;
+        return Collections.unmodifiableMap(routes);
     }
 }

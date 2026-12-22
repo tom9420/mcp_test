@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.gameapi.wallet.mapper.WalletSummaryMapper">
-  <select id="loadSummary" resultType="com.gameapi.wallet.WalletSummaryRow">
+  <select id="loadSummary" resultType="com.gameapi.wallet.model.dto.WalletSummaryRow">
     SELECT
       gc.available AS gcAvailable,
       sc.available AS scAvailable,

@@ -11,7 +11,6 @@ public final class UtcTimes {
     /** UTC 偏移。 */
     public static final ZoneOffset OFFSET = ZoneOffset.UTC;
 
-    /** ISO_UTC。 */
     private static final DateTimeFormatter ISO_UTC = DateTimeFormatter.ISO_INSTANT;
 
     /** 当前 UTC 时钟，测试可替换。 */

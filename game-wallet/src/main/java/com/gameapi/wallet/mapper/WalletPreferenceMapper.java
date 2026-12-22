@@ -1,7 +1,7 @@
 package com.gameapi.wallet.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.gameapi.wallet.entity.WalletPreferenceEntity;
+import com.gameapi.wallet.model.entity.WalletPreferenceEntity;
 import java.time.LocalDateTime;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;

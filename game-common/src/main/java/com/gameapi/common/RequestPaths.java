@@ -12,10 +12,8 @@ public final class RequestPaths {
     /** C 端接口前缀。 */
     public static final String API_PREFIX = "/api";
 
-    /** MATRIX_SEPARATOR。 */
     private static final char MATRIX_SEPARATOR = ';';
 
-    /** PATH_SEPARATOR。 */
     private static final char PATH_SEPARATOR = '/';
 
     private RequestPaths() {

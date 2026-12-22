@@ -5,8 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.gameapi.common.ApiCodes;
 import com.gameapi.common.AuthHeaders;
+import com.gameapi.common.enums.ApiCodes;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,16 +22,12 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @AutoConfigureMockMvc
 class ApiErrorMappingTest {
 
-    /** INTERNAL_TOKEN。 */
     private static final String INTERNAL_TOKEN = "test-internal-token";
 
-    /** INTERNAL_USERS。 */
     private static final String INTERNAL_USERS = "/internal/users";
 
-    /** INTERNAL_TOKEN_PATH。 */
     private static final String INTERNAL_TOKEN_PATH = "/internal/auth/token";
 
-    /** mockMvc。 */
     @Autowired
     private MockMvc mockMvc;
 
@@ -87,6 +83,7 @@ class ApiErrorMappingTest {
                         .content("{\"userId\":" + userId + ",\"ttlSeconds\":0}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(ApiCodes.BAD_REQUEST.name()))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("ttlSeconds")))
                 .andReturn();
         assertEquals(HttpStatus.BAD_REQUEST.value(), result.getResponse().getStatus());
     }

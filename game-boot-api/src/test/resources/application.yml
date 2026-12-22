@@ -9,8 +9,6 @@ spring:
       - com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration
 
 game:
-  runtime:
-    allow-memory-store: true
   user:
     store: memory
     id-worker-id: 2

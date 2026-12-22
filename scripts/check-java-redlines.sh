@@ -460,6 +460,99 @@ if [[ "$py_status" -ne 0 ]]; then
   fail=1
 fi
 
+python3 - "$ROOT" <<'PY'
+import os, re, sys
+
+root = sys.argv[1]
+fail = False
+
+STANDARD_SUFFIX = {
+    "Controller.java": "/controller/",
+    "Request.java": "/model/request/",
+    "DTO.java": "/model/dto/",
+    "VO.java": "/model/vo/",
+    "Entity.java": "/model/entity/",
+    "Mapper.java": "/mapper/",
+    "Configuration.java": "/config/",
+    "Properties.java": "/config/",
+}
+WEB_SUFFIXES = ("Filter.java", "ArgumentResolver.java", "ExceptionHandler.java")
+SERVICE_NAMES = (
+    "Service.java",
+    "Store.java",
+    "Hasher.java",
+    "Generator.java",
+)
+ENUM_MARK = "/enums/"
+
+def report(msg):
+    global fail
+    print(f"REDLINE: {msg}")
+    fail = True
+
+for dirpath, _, filenames in os.walk(root):
+    norm = dirpath.replace("\\", "/")
+    if "/target/" in norm:
+        continue
+    for name in filenames:
+        path = os.path.join(dirpath, name)
+        rel = os.path.relpath(path, root).replace("\\", "/")
+        if name.endswith(".java") and "/src/main/java/" in rel:
+            unix = "/" + rel
+            for suffix, marker in STANDARD_SUFFIX.items():
+                if name.endswith(suffix) and marker not in unix:
+                    report(f"nonstandard package path for {rel}")
+            if name.endswith(WEB_SUFFIXES) and "/web/" not in unix:
+                report(f"web type must live under /web/: {rel}")
+            if name.endswith("Service.java") and "/service/" not in unix:
+                report(f"service type must live under /service/: {rel}")
+            text = open(path, encoding="utf-8").read()
+            if re.search(r"\benum\s+\w+", text) and ENUM_MARK not in unix and "/package-info.java" not in unix:
+                # boot applications are not enums
+                if "enum " in text.split("class ")[0] or re.search(r"^public enum ", text, re.M):
+                    if ENUM_MARK not in unix:
+                        report(f"enum must live under /enums/: {rel}")
+            if re.search(r"\b(InMemory\w*|Memory\w*Store)\b", text) or "allow-memory-store" in text:
+                report(f"production memory store is forbidden in {rel}")
+            if "ConcurrentHashMap" in text:
+                report(f"unbounded business ConcurrentHashMap is forbidden in {rel}")
+            if re.search(
+                r"(private|protected|public)\s+(static\s+)?(final\s+)?(HashMap|LinkedHashMap|HashSet|LinkedHashSet|CopyOnWriteArrayList|ArrayList|LinkedList)\s*<",
+                text,
+            ):
+                report(f"unbounded member collection is forbidden in {rel}")
+            if "ConcurrentHashMap.newKeySet" in text:
+                report(f"unbounded ConcurrentHashMap.newKeySet is forbidden in {rel}")
+            if re.search(r"Executors\.new(Fixed|Cached|Single|Scheduled)", text):
+                report(f"unbounded executor factory is forbidden in {rel}")
+            if "new LinkedBlockingQueue<>()" in text or "new LinkedBlockingQueue()" in text:
+                report(f"unbounded LinkedBlockingQueue is forbidden in {rel}")
+            if "ThreadLocal" in text and ".remove()" not in text:
+                report(f"ThreadLocal must be removed in {rel}")
+            if "WalletShardContext.setUserId" in text and "finally" not in text:
+                report(f"ThreadLocal must be removed in finally in {rel}")
+            if '.getMethod("getObject")' in text or ".getMethod(\"getObject\")" in text:
+                report(f"reflective getObject is forbidden in {rel}")
+            if "Proxy.newProxyInstance" in text:
+                report(f"dynamic proxy dispatch is forbidden in {rel}")
+            for match in re.finditer(r"/\*\*\s*([A-Za-z_][A-Za-z0-9_]*)。\s*\*/", text):
+                report(f"variable-name echo comment in {rel}: {match.group(1)}")
+        if name == "pom.xml" and "/game-common/" in rel.replace("\\", "/"):
+            text = open(path, encoding="utf-8").read()
+            if "spring-web" in text:
+                report("game-common must not depend on spring-web")
+        if name.endswith((".yml", ".yaml")) and "/src/main/" in rel:
+            text = open(path, encoding="utf-8").read()
+            if "allow-memory-store" in text:
+                report(f"allow-memory-store is forbidden in main config {rel}")
+
+sys.exit(1 if fail else 0)
+PY
+package_status=$?
+if [[ "$package_status" -ne 0 ]]; then
+  fail=1
+fi
+
 if [[ "$fail" -ne 0 ]]; then
   echo "check-java-redlines.sh failed"
   exit 1

@@ -9,11 +9,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.gameapi.common.AuthHeaders;
-import com.gameapi.common.WalletCurrency;
+import com.gameapi.common.enums.WalletCurrency;
 import com.gameapi.shard.LogicalShard;
 import com.gameapi.shard.PhysicalShardMapping;
-import com.gameapi.user.UserStore;
-import com.gameapi.wallet.WalletStore;
+import com.gameapi.user.service.UserStore;
+import com.gameapi.wallet.service.WalletStore;
 import com.jayway.jsonpath.JsonPath;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,25 +50,18 @@ import org.testcontainers.mysql.MySQLContainer;
 @Testcontainers
 class MysqlUserWalletStoreTest {
 
-    /** INTERNAL_TOKEN。 */
     private static final String INTERNAL_TOKEN = "test-internal-token";
 
-    /** MYSQL_IMAGE。 */
     private static final String MYSQL_IMAGE = "mysql:8.0";
 
-    /** MYSQL_ROOT。 */
     private static final String MYSQL_ROOT = "root";
 
-    /** PRIMARY0_SHARD。 */
     private static final int PRIMARY0_SHARD = 0;
 
-    /** PRIMARY1_SHARD。 */
     private static final int PRIMARY1_SHARD = 32;
 
-    /** OPEN_ACCOUNT_ROWS。 */
     private static final int OPEN_ACCOUNT_ROWS = 2;
 
-    /** OVERSIZE_HASH_LENGTH。 */
     private static final int OVERSIZE_HASH_LENGTH = 300;
 
     /** 用户库容器。 */
@@ -92,15 +85,12 @@ class MysqlUserWalletStoreTest {
             .withUsername("game")
             .withPassword("test-mysql-secret");
 
-    /** mockMvc。 */
     @Autowired
     private MockMvc mockMvc;
 
-    /** userStore。 */
     @Autowired
     private UserStore userStore;
 
-    /** walletStore。 */
     @Autowired
     private WalletStore walletStore;
 
