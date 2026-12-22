@@ -25,6 +25,15 @@ game:
     token-ttl-seconds: 7200
   internal:
     token: ${GAME_INTERNAL_TOKEN:}
+  admin:
+    jwt-secret: ${GAME_ADMIN_JWT_SECRET:}
+    token-ttl-seconds: 7200
+    bootstrap-username: ${GAME_ADMIN_BOOTSTRAP_USERNAME:}
+    bootstrap-password: ${GAME_ADMIN_BOOTSTRAP_PASSWORD:}
+  admin-db:
+    # jdbc-url / username / password come from GAME_ADMIN_DB_* environment variables.
+    maximum-pool-size: 8
+    connection-timeout-ms: 8000
   user-db:
     # jdbc-url / username / password come from GAME_USER_DB_* environment variables.
     maximum-pool-size: 16

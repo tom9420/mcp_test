@@ -16,5 +16,10 @@ game:
     token-ttl-seconds: 7200
   internal:
     token: test-internal-token
+  admin:
+    jwt-secret: test-only-admin-jwt-secret-not-for-prod
+    token-ttl-seconds: 7200
+    bootstrap-username: admin
+    bootstrap-password: AdminPass1
   wallet:
     store: memory

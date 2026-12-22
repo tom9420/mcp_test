@@ -22,6 +22,7 @@
     <module>game-common</module>
     <module>game-shard</module>
     <module>game-user</module>
+    <module>game-admin</module>
     <module>game-wallet</module>
     <module>game-vendor</module>
     <module>game-activity</module>
@@ -61,6 +62,11 @@
       <dependency>
         <groupId>com.gameapi</groupId>
         <artifactId>game-user</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.gameapi</groupId>
+        <artifactId>game-admin</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

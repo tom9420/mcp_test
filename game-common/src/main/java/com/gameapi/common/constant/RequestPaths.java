@@ -15,6 +15,12 @@ public final class RequestPaths {
     /** C 端接口前缀。 */
     public static final String API_PREFIX = "/api";
 
+    /** 后台接口前缀。 */
+    public static final String ADMIN_PREFIX = "/admin";
+
+    /** 后台登录路径。 */
+    public static final String ADMIN_LOGIN_PATH = "/admin/auth/login";
+
     private static final char MATRIX_SEPARATOR = ';';
 
     private static final char PATH_SEPARATOR = '/';

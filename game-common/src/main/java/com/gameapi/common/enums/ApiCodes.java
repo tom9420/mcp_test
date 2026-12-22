@@ -10,6 +10,8 @@ public enum ApiCodes {
     INVALID_PLATFORM,
     /** 未授权。 */
     UNAUTHORIZED,
+    /** 已登录但无权限。 */
+    FORBIDDEN,
     /** Token 已过期。 */
     TOKEN_EXPIRED,
     /** 请求不合法。 */
