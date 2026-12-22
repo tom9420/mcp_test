@@ -69,19 +69,23 @@ class MysqlUserWalletStoreTest {
             .withUsername("game")
             .withPassword("test-mysql-secret");
 
+    private static final String WALLET_ISOLATION_CMD = "--transaction-isolation=READ-COMMITTED";
+
     /** 钱包主库 0 容器。 */
     @Container
     private static final MySQLContainer WALLET0_MYSQL = new MySQLContainer(MYSQL_IMAGE)
             .withDatabaseName("wallet_root")
             .withUsername("game")
-            .withPassword("test-mysql-secret");
+            .withPassword("test-mysql-secret")
+            .withCommand("mysqld", WALLET_ISOLATION_CMD);
 
     /** 钱包主库 1 容器。 */
     @Container
     private static final MySQLContainer WALLET1_MYSQL = new MySQLContainer(MYSQL_IMAGE)
             .withDatabaseName("wallet_root")
             .withUsername("game")
-            .withPassword("test-mysql-secret");
+            .withPassword("test-mysql-secret")
+            .withCommand("mysqld", WALLET_ISOLATION_CMD);
 
     @Autowired
     private MockMvc mockMvc;
@@ -214,11 +218,15 @@ class MysqlUserWalletStoreTest {
     }
 
     private static String serverUrl(MySQLContainer container) {
-        return "jdbc:mysql://"
+        String url = "jdbc:mysql://"
                 + container.getHost()
                 + ":"
                 + container.getMappedPort(MySQLContainer.MYSQL_PORT)
                 + "/?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8";
+        if (container == USER_MYSQL) {
+            return url;
+        }
+        return url + "&sessionVariables=transaction_isolation='READ-COMMITTED'";
     }
 
     private static void applySql(MySQLContainer container, String database, Path sqlFile) throws Exception {

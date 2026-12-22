@@ -15,6 +15,11 @@
     WHERE user_id = #{userId} AND currency = #{currency}
     FOR UPDATE
   </select>
+  <select id="findAccount" resultType="com.gameapi.wallet.model.dto.WalletAccountLockRow">
+    SELECT user_id AS userId, currency, available, frozen, status
+    FROM wallet_account
+    WHERE user_id = #{userId} AND currency = #{currency}
+  </select>
   <update id="creditAvailable">
     UPDATE wallet_account
     SET available = available + #{amount},

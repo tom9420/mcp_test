@@ -36,6 +36,17 @@ class DdlContractTest {
     }
 
     @Test
+    void walletIdempotentPersistsReleaseReason() throws Exception {
+        assertTrue(walletDdl().contains("reason          VARCHAR(64)"));
+    }
+
+    @Test
+    void walletIdempotentReasonRollbackDropsColumn() throws Exception {
+        Path rollback = Path.of("..", "sql", "mysql", "R5__wallet_idempotent_reason.sql");
+        assertTrue(Files.readString(rollback).contains("DROP COLUMN reason"));
+    }
+
+    @Test
     void clickHouseOwnsRiskDecisionLog() throws Exception {
         Path ddl = Path.of("..", "sql", "clickhouse", "V1__risk_decision_log.sql");
         assertTrue(Files.readString(ddl).contains("risk_decision_log"));

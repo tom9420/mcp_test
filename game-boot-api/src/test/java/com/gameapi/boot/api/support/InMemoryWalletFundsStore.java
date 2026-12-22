@@ -9,6 +9,7 @@ import com.gameapi.wallet.service.WalletFundsErrors;
 import com.gameapi.wallet.service.WalletFundsStore;
 import com.gameapi.wallet.service.WalletStore;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -18,6 +19,7 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
     private final WalletStore walletStore;
     private final InMemoryWalletStore memoryWalletStore;
     private final Map<String, MemoryIdem> idempotents = new ConcurrentHashMap<>();
+    private final Map<String, MemoryIdem> bizKeys = new ConcurrentHashMap<>();
     private final Map<Long, MemoryHold> holds = new ConcurrentHashMap<>();
     private final AtomicLong ids = new AtomicLong(1L);
 
@@ -39,13 +41,13 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
      */
     @Override
     public WalletFundsResult apply(WalletFundsCommand command) {
-        rejectCrossUser(command);
         MemoryIdem existing = idempotents.get(keyOf(command.getUserId(), command.getIdemKey()));
         if (existing != null) {
             return replay(existing, command);
         }
         WalletSnapshot snapshot = loadAccount(command.getUserId());
         assertRelease(command);
+        rejectDuplicateBiz(command);
         WalletSnapshot after = mutate(snapshot, command);
         if (memoryWalletStore != null) {
             memoryWalletStore.replace(after);
@@ -53,18 +55,8 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
         return recordSuccess(command, after);
     }
 
-    private void rejectCrossUser(WalletFundsCommand command) {
-        for (MemoryIdem row : idempotents.values()) {
-            if (row.idemKey.equals(command.getIdemKey()) && row.userId != command.getUserId()) {
-                throw WalletFundsErrors.conflict();
-            }
-        }
-    }
-
     private WalletFundsResult replay(MemoryIdem existing, WalletFundsCommand command) {
-        if (existing.userId != command.getUserId()
-                || existing.amount != command.getAmountMinor()
-                || !existing.currency.equals(command.getCurrency().name())) {
+        if (!sameRequest(existing, command)) {
             throw WalletFundsErrors.conflict();
         }
         loadAccount(command.getUserId());
@@ -74,6 +66,32 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
                 .lockedScAfter(existing.lockedScAfter)
                 .holdId(existing.holdId)
                 .build();
+    }
+
+    private static boolean sameRequest(MemoryIdem existing, WalletFundsCommand command) {
+        return existing.userId == command.getUserId()
+                && existing.amount == command.getAmountMinor()
+                && existing.currency.equals(command.getCurrency().name())
+                && existing.direction == command.directionCode()
+                && existing.bizType.equals(command.bizTypeName())
+                && sameHold(existing, command);
+    }
+
+    private static boolean sameHold(MemoryIdem existing, WalletFundsCommand command) {
+        if (command.releaseAction()) {
+            return Objects.equals(existing.holdId, command.getHoldId());
+        }
+        return command.getHoldId() == null && Objects.equals(existing.bizId, command.getBizId());
+    }
+
+    private void rejectDuplicateBiz(WalletFundsCommand command) {
+        if (command.releaseAction()) {
+            return;
+        }
+        MemoryIdem occupied = bizKeys.get(bizKeyOf(command));
+        if (occupied != null) {
+            throw WalletFundsErrors.conflict();
+        }
     }
 
     private WalletSnapshot loadAccount(long userId) {
@@ -108,7 +126,6 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
             case HOLD -> hold(snapshot, amount);
             case RELEASE -> release(snapshot, amount);
             case ZERO -> snapshot;
-            default -> snapshot;
         };
     }
 
@@ -168,11 +185,17 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
                 command.getIdemKey(),
                 command.getCurrency().name(),
                 command.getAmountMinor(),
+                command.directionCode(),
+                command.bizTypeName(),
+                command.getBizId(),
                 ledgerId,
                 holdId,
                 availableOf(after, command.getCurrency()),
                 after.getLockedSc());
         idempotents.put(keyOf(command.getUserId(), command.getIdemKey()), row);
+        if (!command.releaseAction()) {
+            bizKeys.put(bizKeyOf(command), row);
+        }
         return WalletFundsResult.builder()
                 .ledgerId(ledgerId)
                 .availableAfter(availableOf(after, command.getCurrency()))
@@ -193,11 +216,18 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
         return userId + ":" + idemKey;
     }
 
+    private static String bizKeyOf(WalletFundsCommand command) {
+        return command.bizTypeName() + ":" + command.getBizId();
+    }
+
     private static final class MemoryIdem {
         private final long userId;
         private final String idemKey;
         private final String currency;
         private final long amount;
+        private final int direction;
+        private final String bizType;
+        private final String bizId;
         private final Long ledgerId;
         private final Long holdId;
         private final long availableAfter;
@@ -208,6 +238,9 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
                 String idemKey,
                 String currency,
                 long amount,
+                int direction,
+                String bizType,
+                String bizId,
                 Long ledgerId,
                 Long holdId,
                 long availableAfter,
@@ -216,6 +249,9 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
             this.idemKey = idemKey;
             this.currency = currency;
             this.amount = amount;
+            this.direction = direction;
+            this.bizType = bizType;
+            this.bizId = bizId;
             this.ledgerId = ledgerId;
             this.holdId = holdId;
             this.availableAfter = availableAfter;

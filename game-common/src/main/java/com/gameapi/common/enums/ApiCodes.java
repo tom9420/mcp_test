@@ -26,6 +26,8 @@ public enum ApiCodes {
     WALLET_SUMMARY_FAILED,
     /** 钱包账户不存在。 */
     WALLET_ACCOUNT_NOT_FOUND,
+    /** 钱包账户状态不可用。 */
+    WALLET_ACCOUNT_STATUS_INVALID,
     /** 可用余额不足。 */
     INSUFFICIENT_BALANCE,
     /** 冻结记录不存在。 */

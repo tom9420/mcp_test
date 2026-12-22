@@ -37,6 +37,14 @@ public interface WalletAccountMapper extends BaseMapper<WalletAccountEntity> {
     WalletAccountLockRow lockAccount(WalletAccountKey key);
 
     /**
+     * 按用户与币种读取账户行，不加锁。
+     *
+     * @param key 账户定位
+     * @return 账户行，不存在时为 null
+     */
+    WalletAccountLockRow findAccount(WalletAccountKey key);
+
+    /**
      * 增加可用余额。
      *
      * @param mutation 更新参数

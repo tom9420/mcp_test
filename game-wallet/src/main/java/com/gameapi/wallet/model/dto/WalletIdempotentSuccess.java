@@ -21,6 +21,9 @@ public class WalletIdempotentSuccess {
     /** 结果码或释放关联的 hold ID。 */
     private final String resultCode;
 
+    /** 成功状态，取自幂等状态枚举。 */
+    private final int status;
+
     /** 当前 UTC 时间。 */
     private final LocalDateTime now;
 }

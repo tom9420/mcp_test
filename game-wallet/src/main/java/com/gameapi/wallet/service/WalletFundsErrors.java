@@ -37,6 +37,18 @@ public final class WalletFundsErrors {
     }
 
     /**
+     * 构造账户状态不可用异常。
+     *
+     * @return 账户状态异常
+     */
+    public static ApiException accountStatus() {
+        return new ApiException(
+                ApiCodes.WALLET_ACCOUNT_STATUS_INVALID,
+                ApiMessages.WALLET_ACCOUNT_STATUS_INVALID.text(),
+                HttpURLConnection.HTTP_CONFLICT);
+    }
+
+    /**
      * 构造余额不足异常。
      *
      * @return 余额不足异常

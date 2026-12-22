@@ -12,6 +12,8 @@ public enum ApiMessages {
     USER_NOT_FOUND("user not found"),
     /** 钱包账户不存在。 */
     WALLET_ACCOUNT_NOT_FOUND("wallet account not found"),
+    /** 钱包账户状态不可用。 */
+    WALLET_ACCOUNT_STATUS_INVALID("wallet account status is invalid"),
     /** 内部 Token 缺失或非法。 */
     INVALID_INTERNAL_TOKEN("missing or invalid internal token"),
     /** 资源不存在。 */

@@ -50,6 +50,9 @@ public class WalletIdempotentEntity {
     /** 结果码或释放关联的 hold ID。 */
     private String resultCode;
 
+    /** 释放原因。 */
+    private String reason;
+
     /** 成功后的可用余额。 */
     private Long availableAfter;
 

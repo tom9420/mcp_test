@@ -82,15 +82,18 @@ public class WalletFundsService {
                 command.getIdempotencyKey(),
                 WalletFundsLimits.IDEM_KEY_MAX,
                 ApiMessages.IDEMPOTENCY_KEY_REQUIRED.text());
+        WalletFundsSupport.requireKey(
+                command.getReason(), WalletFundsLimits.REASON_MAX, ApiMessages.REASON_REQUIRED.text());
         WalletFundsResult result = walletFundsStore.apply(WalletFundsCommand.builder()
                 .userId(command.getUserId())
                 .currency(WalletCurrency.SC)
                 .amountMinor(WalletAmountParser.toMinorUnits(WalletCurrency.SC, command.getAmount()))
                 .idemKey(command.getIdempotencyKey())
-                .bizId(Long.toString(command.getHoldId()))
+                .bizId(command.getIdempotencyKey())
                 .bizType(WalletBizType.REDEEM_RELEASE)
                 .direction(WalletLedgerDirection.RELEASE)
                 .holdId(command.getHoldId())
+                .reason(command.getReason())
                 .build());
         return WalletReleaseDTO.builder()
                 .scBalance(WalletAmountFormat.sc(result.getAvailableAfter()))

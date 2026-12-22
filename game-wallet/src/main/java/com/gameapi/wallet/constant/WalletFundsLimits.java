@@ -11,6 +11,9 @@ public final class WalletFundsLimits {
     /** 业务单号最大长度。 */
     public static final int BIZ_ID_MAX = 64;
 
+    /** 释放原因最大长度，对齐 reason 列。 */
+    public static final int REASON_MAX = 64;
+
     /** SC 小数位数。 */
     public static final int SC_SCALE = 2;
 

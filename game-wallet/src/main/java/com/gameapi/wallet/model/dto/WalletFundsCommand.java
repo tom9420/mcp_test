@@ -36,6 +36,9 @@ public class WalletFundsCommand {
     /** 释放时指向的 hold ID。 */
     private final Long holdId;
 
+    /** 释放原因，非释放动作为空。 */
+    private final String reason;
+
     /**
      * 返回币种代码。
      *

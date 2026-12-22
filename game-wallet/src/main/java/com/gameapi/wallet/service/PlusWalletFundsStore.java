@@ -78,6 +78,7 @@ public final class PlusWalletFundsStore implements WalletFundsStore {
             return replayed;
         }
         WalletAccountLockRow account = lockAccount(command);
+        assertNormal(account);
         releaseGuard.assertReleasable(command);
         WalletIdempotentEntity row = newProcessingRow(command);
         WalletFundsResult raced = replay.insertOrReplay(command, row);
@@ -95,6 +96,12 @@ public final class PlusWalletFundsStore implements WalletFundsStore {
         return account;
     }
 
+    private static void assertNormal(WalletAccountLockRow account) {
+        if (account.getStatus() == null || account.getStatus() != AccountStatus.NORMAL.code()) {
+            throw WalletFundsErrors.accountStatus();
+        }
+    }
+
     private WalletIdempotentEntity newProcessingRow(WalletFundsCommand command) {
         LocalDateTime now = utcNow();
         WalletIdempotentEntity row = new WalletIdempotentEntity();
@@ -105,19 +112,20 @@ public final class PlusWalletFundsStore implements WalletFundsStore {
         row.setBizId(bizIdOf(command, row.getId()));
         row.setCurrency(command.currencyCode());
         row.setAmount(command.getAmountMinor());
-        row.setDirection(WalletFundsSupport.storedDirection(command));
+        row.setDirection(command.directionCode());
         row.setStatus(WalletIdempotentStatus.PROCESSING.code());
         row.setResultCode(command.getHoldId() == null ? null : Long.toString(command.getHoldId()));
+        row.setReason(command.getReason());
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         return row;
     }
 
     private String bizIdOf(WalletFundsCommand command, long rowId) {
-        if (command.holdAction()) {
-            return command.getBizId();
+        if (command.releaseAction()) {
+            return Long.toString(rowId);
         }
-        return Long.toString(rowId);
+        return command.getBizId();
     }
 
     private WalletFundsResult completeNew(
@@ -130,6 +138,7 @@ public final class PlusWalletFundsStore implements WalletFundsStore {
                 .ledgerId(ledgerId)
                 .availableAfter(after.getAvailable())
                 .resultCode(resultCode)
+                .status(WalletIdempotentStatus.SUCCESS.code())
                 .now(utcNow())
                 .build());
         Long holdId = command.holdAction() ? row.getId() : command.getHoldId();

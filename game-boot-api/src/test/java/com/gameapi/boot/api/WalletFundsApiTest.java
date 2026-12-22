@@ -88,6 +88,9 @@ class WalletFundsApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.balance_after").value("0.00"))
                 .andExpect(jsonPath("$.data.ledger_id").doesNotExist());
+        debit(userId, "SC", "0.00", "src-z-debit", "idem-z")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(ApiCodes.IDEMPOTENCY_CONFLICT.name()));
         assertSummary(userId, "0", "0.00", "0.00");
     }
 

@@ -7,7 +7,6 @@ import com.gameapi.wallet.model.dto.WalletReleaseSumQuery;
 import com.gameapi.wallet.model.entity.WalletIdempotentEntity;
 import com.gameapi.wallet.model.entity.WalletPreferenceEntity;
 import java.time.LocalDateTime;
-import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -52,14 +51,6 @@ public interface WalletPreferenceMapper extends BaseMapper<WalletPreferenceEntit
      * @return 幂等单
      */
     WalletIdempotentEntity findIdempotentByUserAndKey(WalletIdempotentLookup lookup);
-
-    /**
-     * 按幂等键读取，用于发现跨用户冲突。
-     *
-     * @param idemKey 幂等键
-     * @return 匹配行
-     */
-    List<WalletIdempotentEntity> findIdempotentByKey(@Param("idemKey") String idemKey);
 
     /**
      * 按主键读取幂等单。

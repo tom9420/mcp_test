@@ -6,7 +6,6 @@ import com.gameapi.wallet.model.dto.WalletAccountLockRow;
 import com.gameapi.wallet.model.dto.WalletFundsCommand;
 import com.gameapi.wallet.model.dto.WalletFundsResult;
 import com.gameapi.wallet.model.entity.WalletIdempotentEntity;
-import java.util.List;
 import org.springframework.dao.DataAccessException;
 
 /** 按幂等键还原首次成功结果，并拒绝冲突重试。 */
@@ -39,7 +38,6 @@ public final class WalletFundsReplay {
      * @return 首次结果，不存在时为空
      */
     public WalletFundsResult replayIfPresent(WalletFundsCommand command) {
-        rejectCrossUserKey(command);
         WalletIdempotentEntity existing = preferenceMapper.findIdempotentByUserAndKey(command.idempotentLookup());
         if (existing == null) {
             return null;
@@ -64,18 +62,9 @@ public final class WalletFundsReplay {
             }
             WalletFundsResult replayed = replayIfPresent(command);
             if (replayed == null) {
-                throw ex;
+                throw conflictWithCause(ex);
             }
             return replayed;
-        }
-    }
-
-    private void rejectCrossUserKey(WalletFundsCommand command) {
-        List<WalletIdempotentEntity> rows = preferenceMapper.findIdempotentByKey(command.getIdemKey());
-        for (WalletIdempotentEntity row : rows) {
-            if (row.getUserId() != null && row.getUserId() != command.getUserId()) {
-                throw WalletFundsErrors.conflict();
-            }
         }
     }
 
@@ -86,23 +75,24 @@ public final class WalletFundsReplay {
         if (!WalletFundsSupport.success(existing)) {
             throw WalletFundsErrors.processing();
         }
-        WalletAccountLockRow account = lockAccount(command);
-        return WalletFundsSupport.replay(existing, firstLockedAfter(existing, account));
+        return WalletFundsSupport.replay(existing, firstLockedAfter(existing, command));
     }
 
-    private long firstLockedAfter(WalletIdempotentEntity existing, WalletAccountLockRow account) {
+    private long firstLockedAfter(WalletIdempotentEntity existing, WalletFundsCommand command) {
         Long frozenAfter = ledgerWriter.frozenAfter(existing.getLedgerId());
-        if (frozenAfter == null) {
-            return WalletFundsLedgerWriter.frozenOf(account);
+        if (frozenAfter != null) {
+            return frozenAfter;
         }
-        return frozenAfter;
-    }
-
-    private WalletAccountLockRow lockAccount(WalletFundsCommand command) {
-        WalletAccountLockRow account = accountMapper.lockAccount(command.accountKey());
+        WalletAccountLockRow account = accountMapper.findAccount(command.accountKey());
         if (account == null || account.getAvailable() == null) {
             throw WalletFundsErrors.notFoundAccount();
         }
-        return account;
+        return WalletFundsLedgerWriter.frozenOf(account);
+    }
+
+    private static RuntimeException conflictWithCause(DataAccessException cause) {
+        RuntimeException conflict = WalletFundsErrors.conflict();
+        conflict.initCause(cause);
+        return conflict;
     }
 }

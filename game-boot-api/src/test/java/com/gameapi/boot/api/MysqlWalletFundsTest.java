@@ -17,6 +17,13 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -48,6 +55,12 @@ class MysqlWalletFundsTest {
 
     private static final String MYSQL_ROOT = "root";
 
+    private static final String WALLET_ISOLATION_CMD = "--transaction-isolation=READ-COMMITTED";
+
+    private static final int CONCURRENT_CALLS = 8;
+
+    private static final int FROZEN_ACCOUNT_STATUS = 2;
+
     @Container
     private static final MySQLContainer USER_MYSQL = new MySQLContainer(MYSQL_IMAGE)
             .withDatabaseName("user_db")
@@ -58,13 +71,15 @@ class MysqlWalletFundsTest {
     private static final MySQLContainer WALLET0_MYSQL = new MySQLContainer(MYSQL_IMAGE)
             .withDatabaseName("wallet_root")
             .withUsername("game")
-            .withPassword("test-mysql-secret");
+            .withPassword("test-mysql-secret")
+            .withCommand("mysqld", WALLET_ISOLATION_CMD);
 
     @Container
     private static final MySQLContainer WALLET1_MYSQL = new MySQLContainer(MYSQL_IMAGE)
             .withDatabaseName("wallet_root")
             .withUsername("game")
-            .withPassword("test-mysql-secret");
+            .withPassword("test-mysql-secret")
+            .withCommand("mysqld", WALLET_ISOLATION_CMD);
 
     @Autowired
     private MockMvc mockMvc;
@@ -161,9 +176,248 @@ class MysqlWalletFundsTest {
                 count(containerOf(userId), "SELECT COUNT(*) FROM " + db + ".wallet_account WHERE user_id = ?", userId));
     }
 
+    @Test
+    void walletIsolationIsReadCommitted() throws Exception {
+        assertEquals("READ-COMMITTED", isolation(WALLET0_MYSQL));
+        assertEquals("READ-COMMITTED", isolation(WALLET1_MYSQL));
+    }
+
+    @Test
+    void reusedReleaseKeyOnDifferentHoldReturnsConflict() throws Exception {
+        long userId = openShardUser(256L);
+        creditOk(userId, "8.00", "src-rel-a", "idem-rel-a");
+        long firstHold = holdOk(userId, "2.00", "redeem-rel-a");
+        long secondHold = holdOk(userId, "2.00", "redeem-rel-b");
+        mockMvc.perform(internal(post("/api/internal/wallet/release"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(releaseBody(userId, firstHold, "1.00", "part", "rel-shared")))
+                .andExpect(status().isOk());
+        mockMvc.perform(internal(post("/api/internal/wallet/release"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(releaseBody(userId, secondHold, "1.00", "part", "rel-shared")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+        String db = logicalDb(userId);
+        MySQLContainer container = containerOf(userId);
+        assertEquals(500L, available(container, db, userId, "SC"));
+        assertEquals(300L, frozen(container, db, userId, "SC"));
+        assertEquals("part", textValue(container, db, userId, "rel-shared", "reason"));
+        assertEquals(Long.toString(firstHold), textValue(container, db, userId, "rel-shared", "result_code"));
+    }
+
+    @Test
+    void zeroCreditThenZeroDebitOnSameKeyReturnsConflict() throws Exception {
+        long userId = openShardUser(320L);
+        mockMvc.perform(internal(post("/api/internal/wallet/credit"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(creditBody(userId, "SC", "0.00", "src-zero-c", "idem-zero")))
+                .andExpect(status().isOk());
+        mockMvc.perform(internal(post("/api/internal/wallet/debit"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(creditBody(userId, "SC", "0.00", "src-zero-d", "idem-zero")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+        String db = logicalDb(userId);
+        MySQLContainer container = containerOf(userId);
+        assertEquals(0L, available(container, db, userId, "SC"));
+        assertEquals(1, directionOf(container, db, userId, "idem-zero"));
+        assertEquals("src-zero-c", textValue(container, db, userId, "idem-zero", "biz_id"));
+    }
+
+    @Test
+    void concurrentDebitReleaseAndRetriesWriteLedgerOnce() throws Exception {
+        long userId = openShardUser(384L);
+        creditOk(userId, "8.00", "src-conc", "idem-conc-c");
+        runConcurrent(() -> {
+            debitOnce(userId, "0.50", "src-conc-d", "idem-conc-d");
+            return null;
+        });
+        long holdId = holdOk(userId, "4.00", "redeem-conc");
+        runConcurrent(() -> {
+            releaseOnce(userId, holdId, "0.25", "part", "rel-conc");
+            return null;
+        });
+        String db = logicalDb(userId);
+        MySQLContainer container = containerOf(userId);
+        assertEquals(375L, available(container, db, userId, "SC"));
+        assertEquals(375L, frozen(container, db, userId, "SC"));
+        assertEquals(4, count(container, "SELECT COUNT(*) FROM " + db + ".wallet_ledger WHERE user_id = ?", userId));
+    }
+
+    @Test
+    void nonNormalAccountIsRejectedWithoutBalanceChange() throws Exception {
+        long userId = openShardUser(448L);
+        creditOk(userId, "3.00", "src-st", "idem-st");
+        String db = logicalDb(userId);
+        MySQLContainer container = containerOf(userId);
+        updateStatus(container, db, userId, FROZEN_ACCOUNT_STATUS);
+        mockMvc.perform(internal(post("/api/internal/wallet/debit"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(creditBody(userId, "SC", "1.00", "src-st-d", "idem-st-d")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("WALLET_ACCOUNT_STATUS_INVALID"));
+        assertEquals(300L, available(container, db, userId, "SC"));
+    }
+
+    @Test
+    void ledgerConflictRollsBackBalanceAndIdempotentRow() throws Exception {
+        long userId = openShardUser(512L);
+        creditOk(userId, "4.00", "src-rb-seed", "idem-rb-seed");
+        String db = logicalDb(userId);
+        MySQLContainer container = containerOf(userId);
+        insertLedgerConflict(container, db, userId, "src-rb");
+        mockMvc.perform(internal(post("/api/internal/wallet/credit"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(creditBody(userId, "SC", "1.00", "src-rb", "idem-rb")))
+                .andExpect(status().isConflict());
+        assertEquals(400L, available(container, db, userId, "SC"));
+        assertEquals(
+                0,
+                count(
+                        container,
+                        "SELECT COUNT(*) FROM " + db + ".wallet_idempotent WHERE user_id = ? AND idem_key = 'idem-rb'",
+                        userId));
+    }
+
+    @Test
+    void repeatedSourceIdWithDifferentKeyIsRejected() throws Exception {
+        long userId = openShardUser(576L);
+        creditOk(userId, "2.00", "src-dup", "idem-dup-1");
+        mockMvc.perform(internal(post("/api/internal/wallet/credit"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(creditBody(userId, "SC", "2.00", "src-dup", "idem-dup-2")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+        assertEquals(200L, available(containerOf(userId), logicalDb(userId), userId, "SC"));
+    }
+
     private long openShardUser(long userId) {
         walletStore.openIfAbsent(userId);
         return userId;
+    }
+
+    private void creditOk(long userId, String amount, String sourceId, String idem) throws Exception {
+        mockMvc.perform(internal(post("/api/internal/wallet/credit"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(creditBody(userId, "SC", amount, sourceId, idem)))
+                .andExpect(status().isOk());
+    }
+
+    private long holdOk(long userId, String amount, String redeemOrderId) throws Exception {
+        MvcResult held = mockMvc.perform(internal(post("/api/internal/wallet/hold"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"user_id\":"
+                                + userId
+                                + ",\"amount\":"
+                                + amount
+                                + ",\"redeem_order_id\":\""
+                                + redeemOrderId
+                                + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        Number holdId = JsonPath.read(held.getResponse().getContentAsString(), "$.data.hold_id");
+        return holdId.longValue();
+    }
+
+    private void debitOnce(long userId, String amount, String sourceId, String idem) throws Exception {
+        mockMvc.perform(internal(post("/api/internal/wallet/debit"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(creditBody(userId, "SC", amount, sourceId, idem)))
+                .andExpect(status().isOk());
+    }
+
+    private void releaseOnce(long userId, long holdId, String amount, String reason, String idem) throws Exception {
+        mockMvc.perform(internal(post("/api/internal/wallet/release"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(releaseBody(userId, holdId, amount, reason, idem)))
+                .andExpect(status().isOk());
+    }
+
+    private void runConcurrent(Callable<Void> call) throws Exception {
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(
+                CONCURRENT_CALLS,
+                CONCURRENT_CALLS,
+                0L,
+                TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(CONCURRENT_CALLS));
+        try {
+            List<Future<Void>> futures = new ArrayList<>(CONCURRENT_CALLS);
+            for (int i = 0; i < CONCURRENT_CALLS; i++) {
+                futures.add(pool.submit(call));
+            }
+            for (Future<Void> future : futures) {
+                future.get(30L, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private static String isolation(MySQLContainer container) throws SQLException {
+        try (Connection connection = DriverManager.getConnection(
+                        serverUrl(container), container.getUsername(), container.getPassword());
+                Statement statement = connection.createStatement();
+                ResultSet resultSet = statement.executeQuery("SELECT @@transaction_isolation")) {
+            resultSet.next();
+            return resultSet.getString(1);
+        }
+    }
+
+    private static String textValue(MySQLContainer container, String db, long userId, String idemKey, String column)
+            throws SQLException {
+        String sql = "SELECT " + column + " FROM " + db + ".wallet_idempotent WHERE user_id = ? AND idem_key = ?";
+        try (Connection connection = DriverManager.getConnection(
+                        serverUrl(container), container.getUsername(), container.getPassword());
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, userId);
+            statement.setString(2, idemKey);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                resultSet.next();
+                return resultSet.getString(1);
+            }
+        }
+    }
+
+    private static int directionOf(MySQLContainer container, String db, long userId, String idemKey)
+            throws SQLException {
+        String sql = "SELECT direction FROM " + db + ".wallet_idempotent WHERE user_id = ? AND idem_key = ?";
+        try (Connection connection = DriverManager.getConnection(
+                        serverUrl(container), container.getUsername(), container.getPassword());
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, userId);
+            statement.setString(2, idemKey);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                resultSet.next();
+                return resultSet.getInt(1);
+            }
+        }
+    }
+
+    private static void updateStatus(MySQLContainer container, String db, long userId, int status) throws SQLException {
+        String sql = "UPDATE " + db + ".wallet_account SET status = ? WHERE user_id = ?";
+        try (Connection connection = DriverManager.getConnection(
+                        serverUrl(container), container.getUsername(), container.getPassword());
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, status);
+            statement.setLong(2, userId);
+            statement.executeUpdate();
+        }
+    }
+
+    private static void insertLedgerConflict(MySQLContainer container, String db, long userId, String bizId)
+            throws SQLException {
+        String sql = "INSERT INTO "
+                + db
+                + ".wallet_ledger (ledger_id, user_id, currency, biz_type, biz_id, direction, amount,"
+                + " available_after, frozen_after, created_at) VALUES (?, ?, 'SC', 'CREDIT', ?, 1, 1, 0, 0, UTC_TIMESTAMP(3))";
+        try (Connection connection = DriverManager.getConnection(
+                        serverUrl(container), container.getUsername(), container.getPassword());
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, 9_001_001L);
+            statement.setLong(2, userId);
+            statement.setString(3, bizId);
+            statement.executeUpdate();
+        }
     }
 
     private static String creditBody(long userId, String currency, String amount, String sourceId, String idem) {
@@ -220,11 +474,15 @@ class MysqlWalletFundsTest {
     }
 
     private static String serverUrl(MySQLContainer container) {
-        return "jdbc:mysql://"
+        String url = "jdbc:mysql://"
                 + container.getHost()
                 + ":"
                 + container.getMappedPort(MySQLContainer.MYSQL_PORT)
                 + "/?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8";
+        if (container == USER_MYSQL) {
+            return url;
+        }
+        return url + "&sessionVariables=transaction_isolation='READ-COMMITTED'";
     }
 
     private static void applySql(MySQLContainer container, String database, Path sqlFile) throws Exception {

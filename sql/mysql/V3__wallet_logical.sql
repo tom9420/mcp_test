@@ -24,6 +24,7 @@ CREATE TABLE wallet_idempotent (
   status          TINYINT      NOT NULL COMMENT '1处理中 2成功 3失败',
   ledger_id       BIGINT       NULL,
   result_code     VARCHAR(32)  NULL,
+  reason          VARCHAR(64)  NULL COMMENT '释放原因',
   available_after BIGINT       NULL,
   created_at      DATETIME(3)  NOT NULL,
   updated_at      DATETIME(3)  NOT NULL,

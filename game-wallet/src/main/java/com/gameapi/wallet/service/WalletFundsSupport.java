@@ -4,12 +4,13 @@ import com.gameapi.common.enums.ApiCodes;
 import com.gameapi.common.enums.ApiMessages;
 import com.gameapi.common.exception.ApiException;
 import com.gameapi.wallet.constant.WalletFundsLimits;
+import com.gameapi.wallet.enums.WalletBizType;
 import com.gameapi.wallet.enums.WalletIdempotentStatus;
-import com.gameapi.wallet.enums.WalletLedgerDirection;
 import com.gameapi.wallet.model.dto.WalletFundsCommand;
 import com.gameapi.wallet.model.dto.WalletFundsResult;
 import com.gameapi.wallet.model.entity.WalletIdempotentEntity;
 import java.net.HttpURLConnection;
+import java.util.Objects;
 import org.springframework.dao.DuplicateKeyException;
 
 /** 资金幂等比较、冲突识别与结果还原。 */
@@ -46,20 +47,9 @@ public final class WalletFundsSupport {
                 && existing.getAmount() != null
                 && existing.getAmount() == command.getAmountMinor()
                 && existing.getDirection() != null
-                && existing.getDirection() == storedDirection(command);
-    }
-
-    /**
-     * 返回落库方向，零元记为零元结算。
-     *
-     * @param command 资金命令
-     * @return 方向码
-     */
-    public static int storedDirection(WalletFundsCommand command) {
-        if (command.zeroAmount()) {
-            return WalletLedgerDirection.ZERO.code();
-        }
-        return command.directionCode();
+                && existing.getDirection() == command.directionCode()
+                && command.bizTypeName().equals(existing.getBizType())
+                && sameHoldIdentity(existing, command);
     }
 
     /**
@@ -116,5 +106,16 @@ public final class WalletFundsSupport {
     public static String holdIdemKey(String redeemOrderId) {
         requireKey(redeemOrderId, WalletFundsLimits.BIZ_ID_MAX, ApiMessages.BAD_REQUEST.text());
         return redeemOrderId + WalletFundsLimits.HOLD_IDEM_SUFFIX;
+    }
+
+    private static boolean sameHoldIdentity(WalletIdempotentEntity existing, WalletFundsCommand command) {
+        if (command.releaseAction()) {
+            return command.getHoldId() != null
+                    && Long.toString(command.getHoldId()).equals(existing.getResultCode());
+        }
+        if (WalletBizType.REDEEM_RELEASE.name().equals(existing.getBizType())) {
+            return false;
+        }
+        return command.getHoldId() == null && Objects.equals(existing.getBizId(), command.getBizId());
     }
 }

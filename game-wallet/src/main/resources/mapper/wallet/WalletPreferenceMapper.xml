@@ -15,25 +15,20 @@
   <sql id="idemColumns">
     id, user_id AS userId, idem_key AS idemKey, biz_type AS bizType, biz_id AS bizId,
     currency, amount, direction, status, ledger_id AS ledgerId, result_code AS resultCode,
-    available_after AS availableAfter, created_at AS createdAt, updated_at AS updatedAt
+    reason, available_after AS availableAfter, created_at AS createdAt, updated_at AS updatedAt
   </sql>
   <insert id="insertIdempotent">
     INSERT INTO wallet_idempotent
       (id, user_id, idem_key, biz_type, biz_id, currency, amount, direction, status,
-       ledger_id, result_code, available_after, created_at, updated_at)
+       ledger_id, result_code, reason, available_after, created_at, updated_at)
     VALUES
       (#{id}, #{userId}, #{idemKey}, #{bizType}, #{bizId}, #{currency}, #{amount}, #{direction}, #{status},
-       #{ledgerId}, #{resultCode}, #{availableAfter}, #{createdAt}, #{updatedAt})
+       #{ledgerId}, #{resultCode}, #{reason}, #{availableAfter}, #{createdAt}, #{updatedAt})
   </insert>
   <select id="findIdempotentByUserAndKey" resultType="com.gameapi.wallet.model.entity.WalletIdempotentEntity">
     SELECT <include refid="idemColumns"/>
     FROM wallet_idempotent
     WHERE user_id = #{userId} AND idem_key = #{idemKey}
-  </select>
-  <select id="findIdempotentByKey" resultType="com.gameapi.wallet.model.entity.WalletIdempotentEntity">
-    SELECT <include refid="idemColumns"/>
-    FROM wallet_idempotent
-    WHERE idem_key = #{idemKey}
   </select>
   <select id="findIdempotentById" resultType="com.gameapi.wallet.model.entity.WalletIdempotentEntity">
     SELECT <include refid="idemColumns"/>
@@ -42,7 +37,7 @@
   </select>
   <update id="markIdempotentSuccess">
     UPDATE wallet_idempotent
-    SET status = 2,
+    SET status = #{status},
         ledger_id = #{ledgerId},
         available_after = #{availableAfter},
         result_code = #{resultCode},
