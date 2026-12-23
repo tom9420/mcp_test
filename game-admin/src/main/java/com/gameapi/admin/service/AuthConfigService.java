@@ -18,9 +18,12 @@ import java.util.Map;
 /** 读取与发布登录注册配置。 */
 public final class AuthConfigService {
 
+    static final int REASON_MAX_LENGTH = 255;
+
     private final AuthConfigStore configStore;
     private final AdminAuditStore auditStore;
     private final AdminAuthService authService;
+    private final AuthConfigPublishedCache publishedCache;
 
     /**
      * 构造配置服务。
@@ -33,6 +36,7 @@ public final class AuthConfigService {
         this.configStore = configStore;
         this.auditStore = auditStore;
         this.authService = authService;
+        this.publishedCache = new AuthConfigPublishedCache();
     }
 
     /**
@@ -42,8 +46,8 @@ public final class AuthConfigService {
      * @return 配置快照
      */
     public AuthConfigSnapshotDTO readPublished(String platform) {
-        configStore.ensureSeed();
-        List<AuthConfigRecord> rows = configStore.findByKeys(AuthConfigValues.catalogKeys());
+        List<AuthConfigRecord> rows =
+                publishedCache.getOrLoad(() -> configStore.findByKeys(AuthConfigValues.catalogKeys()));
         return AuthConfigValues.snapshot(rows, platform);
     }
 
@@ -58,10 +62,57 @@ public final class AuthConfigService {
      */
     public AuthConfigSavedDTO save(AdminIdentityDTO identity, String configKey, String value, String reason) {
         authService.requirePermission(identity, AdminPermissionCode.AUTH_CONFIG_SAVE);
+        String trimmedReason = requireReason(reason);
+        AuthConfigKey key = requireWritableKey(configKey);
+        String normalized = AuthConfigValues.normalize(key, value);
+        AuthConfigSavedDTO saved =
+                configStore.inPublishLock(() -> publishLocked(identity, key, normalized, trimmedReason));
+        publishedCache.invalidate();
+        return saved;
+    }
+
+    /**
+     * 失效已发布配置缓存。
+     */
+    public void invalidatePublishedCache() {
+        publishedCache.invalidate();
+    }
+
+    private AuthConfigSavedDTO publishLocked(
+            AdminIdentityDTO identity, AuthConfigKey key, String normalized, String reason) {
+        List<AuthConfigRecord> rows = configStore.findByKeys(AuthConfigValues.catalogKeys());
+        Map<String, String> current = AuthConfigValues.index(rows);
+        AuthConfigValues.requireRemainingMethods(key, normalized, current);
+        String before = current.getOrDefault(key.key(), key.defaultValue());
+        int version = configStore.publish(key.key(), normalized);
+        auditStore.insertAudit(AdminAuditRecord.builder()
+                .operatorId(identity.getOperatorId())
+                .action(AdminPermissionCode.AUTH_CONFIG_SAVE.code())
+                .reason(reason)
+                .beforeValue(key.key() + "=" + before)
+                .afterValue(key.key() + "=" + normalized)
+                .build());
+        return AuthConfigSavedDTO.builder()
+                .result(true)
+                .configKey(key.key())
+                .value(normalized)
+                .configVersion(version)
+                .build();
+    }
+
+    private static String requireReason(String reason) {
         if (reason == null || reason.isBlank()) {
             throw new ApiException(
                     ApiCodes.BAD_REQUEST, ApiMessages.REASON_REQUIRED.text(), HttpURLConnection.HTTP_BAD_REQUEST);
         }
+        if (reason.length() > REASON_MAX_LENGTH) {
+            throw new ApiException(
+                    ApiCodes.BAD_REQUEST, ApiMessages.BAD_REQUEST.text(), HttpURLConnection.HTTP_BAD_REQUEST);
+        }
+        return reason.trim();
+    }
+
+    private static AuthConfigKey requireWritableKey(String configKey) {
         AuthConfigKey key = AuthConfigKey.fromKey(configKey);
         if (key == null || key == AuthConfigKey.CONFIG_VERSION) {
             throw new ApiException(
@@ -73,25 +124,6 @@ public final class AuthConfigService {
             throw new ApiException(
                     ApiCodes.BAD_REQUEST, ApiMessages.AUTH_CONFIG_READONLY.text(), HttpURLConnection.HTTP_BAD_REQUEST);
         }
-        String normalized = AuthConfigValues.normalize(key, value);
-        configStore.ensureSeed();
-        List<AuthConfigRecord> rows = configStore.findByKeys(AuthConfigValues.catalogKeys());
-        Map<String, String> current = AuthConfigValues.index(rows);
-        AuthConfigValues.requireRemainingMethods(key, normalized, current);
-        String before = current.getOrDefault(key.key(), key.defaultValue());
-        int version = configStore.publish(key.key(), normalized);
-        auditStore.insertAudit(AdminAuditRecord.builder()
-                .operatorId(identity.getOperatorId())
-                .action(AdminPermissionCode.AUTH_CONFIG_SAVE.code())
-                .reason(reason.trim())
-                .beforeValue(key.key() + "=" + before)
-                .afterValue(key.key() + "=" + normalized)
-                .build());
-        return AuthConfigSavedDTO.builder()
-                .result(true)
-                .configKey(key.key())
-                .value(normalized)
-                .configVersion(version)
-                .build();
+        return key;
     }
 }

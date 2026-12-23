@@ -1,12 +1,15 @@
 package com.gameapi.boot.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.gameapi.admin.service.AuthConfigService;
+import com.gameapi.boot.api.support.AuthConfigSelectCounter;
 import com.gameapi.common.constant.AuthHeaders;
 import com.gameapi.common.constant.ClientHeaders;
 import com.jayway.jsonpath.JsonPath;
@@ -18,8 +21,13 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -49,9 +57,17 @@ class MysqlAuthConfigStoreTest {
 
     private static final String MYSQL_ROOT = "root";
 
-    private static final int PUBLISHED_VERSION = 2;
-
     private static final int PUBLISHED_COOLDOWN = 75;
+
+    private static final int REASON_OVER_LIMIT = 256;
+
+    private static final int SINGLE_BATCH_SELECT = 1;
+
+    private static final int CACHED_READ_SELECT = 0;
+
+    private static final String TRUE_TEXT = "true";
+
+    private static final String FALSE_TEXT = "false";
 
     @Container
     private static final MySQLContainer ADMIN_MYSQL = new MySQLContainer(MYSQL_IMAGE)
@@ -61,6 +77,26 @@ class MysqlAuthConfigStoreTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private AuthConfigService authConfigService;
+
+    @Autowired
+    @Qualifier("adminSqlSessionFactory")
+    private SqlSessionFactory adminSqlSessionFactory;
+
+    private final AuthConfigSelectCounter selectCounter = new AuthConfigSelectCounter();
+
+    private boolean interceptorAdded;
+
+    @BeforeEach
+    void attachSelectCounter() {
+        if (!interceptorAdded) {
+            adminSqlSessionFactory.getConfiguration().addInterceptor(selectCounter);
+            interceptorAdded = true;
+        }
+        selectCounter.reset();
+    }
 
     @DynamicPropertySource
     static void registerDatasourceProperties(DynamicPropertyRegistry registry) throws Exception {
@@ -73,13 +109,14 @@ class MysqlAuthConfigStoreTest {
     @Test
     void publishPersistsValueVersionAndAudit() throws Exception {
         String token = login();
+        int beforeVersion = Integer.parseInt(readValue("auth.meta.configVersion"));
         mockMvc.perform(post("/admin/auth/config/save")
                         .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"configKey\":\"emailCooldownSeconds\",\"value\":\"75\","
                                 + "\"reason\":\"mysql-config\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.configVersion").value(PUBLISHED_VERSION));
+                .andExpect(jsonPath("$.data.configVersion").value(beforeVersion + 1));
         mockMvc.perform(get("/api/auth/config")
                         .header(ClientHeaders.PLATFORM, ClientHeaders.PLATFORM_IOS)
                         .header(ClientHeaders.APP_VERSION, "1.0.0")
@@ -90,6 +127,67 @@ class MysqlAuthConfigStoreTest {
         assertEquals(1, countAudit("mysql-config"));
         assertTrue(readAuditBefore("mysql-config").contains("emailCooldownSeconds=60"));
         assertTrue(readAuditAfter("mysql-config").contains("emailCooldownSeconds=75"));
+    }
+
+    @Test
+    void concurrentRegisterCloseKeepsOneMethodAndVersion() throws Exception {
+        String token = login();
+        restoreRegisterSwitches(token);
+        int beforeVersion = Integer.parseInt(readValue("auth.meta.configVersion"));
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger accepted = new AtomicInteger();
+        Thread phoneCloser = closer(token, "phoneRegister", "close-phone-register", start, accepted);
+        Thread emailCloser = closer(token, "emailRegister", "close-email-register", start, accepted);
+        phoneCloser.start();
+        emailCloser.start();
+        start.countDown();
+        phoneCloser.join();
+        emailCloser.join();
+        boolean phoneOn = TRUE_TEXT.equals(readValue("phoneRegister"));
+        boolean emailOn = TRUE_TEXT.equals(readValue("emailRegister"));
+        assertTrue(phoneOn || emailOn);
+        assertFalse(phoneOn && emailOn);
+        assertEquals(1, accepted.get());
+        assertEquals(beforeVersion + 1, Integer.parseInt(readValue("auth.meta.configVersion")));
+        restoreRegisterSwitches(token);
+    }
+
+    @Test
+    void overlongReasonRejectsWithoutWrite() throws Exception {
+        String token = login();
+        String beforeCooldown = readValue("emailCooldownSeconds");
+        String beforeVersion = readValue("auth.meta.configVersion");
+        int beforeAudit = countAllAudit();
+        String overlong = "r".repeat(REASON_OVER_LIMIT);
+        mockMvc.perform(post("/admin/auth/config/save")
+                        .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"configKey\":\"emailCooldownSeconds\",\"value\":\"88\",\"reason\":\""
+                                + overlong
+                                + "\"}"))
+                .andExpect(status().isBadRequest());
+        assertEquals(beforeCooldown, readValue("emailCooldownSeconds"));
+        assertEquals(beforeVersion, readValue("auth.meta.configVersion"));
+        assertEquals(beforeAudit, countAllAudit());
+    }
+
+    @Test
+    void clientReadUsesSingleBatchSelect() throws Exception {
+        authConfigService.invalidatePublishedCache();
+        selectCounter.reset();
+        mockMvc.perform(get("/api/auth/config")
+                        .header(ClientHeaders.PLATFORM, ClientHeaders.PLATFORM_IOS)
+                        .header(ClientHeaders.APP_VERSION, "1.0.0")
+                        .header(ClientHeaders.DEVICE_ID, "device-mysql"))
+                .andExpect(status().isOk());
+        assertEquals(SINGLE_BATCH_SELECT, selectCounter.count());
+        selectCounter.reset();
+        mockMvc.perform(get("/api/auth/config")
+                        .header(ClientHeaders.PLATFORM, ClientHeaders.PLATFORM_IOS)
+                        .header(ClientHeaders.APP_VERSION, "1.0.0")
+                        .header(ClientHeaders.DEVICE_ID, "device-mysql"))
+                .andExpect(status().isOk());
+        assertEquals(CACHED_READ_SELECT, selectCounter.count());
     }
 
     @Test
@@ -135,6 +233,63 @@ class MysqlAuthConfigStoreTest {
                     statement.execute(trimmed);
                 }
             }
+        }
+    }
+
+    private Thread closer(String token, String configKey, String reason, CountDownLatch start, AtomicInteger accepted) {
+        return new Thread(() -> {
+            try {
+                start.await();
+                int status = mockMvc.perform(post("/admin/auth/config/save")
+                                .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"configKey\":\"" + configKey + "\",\"value\":\"false\",\"reason\":\""
+                                        + reason
+                                        + "\"}"))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus();
+                if (status == 200) {
+                    accepted.incrementAndGet();
+                }
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
+        });
+    }
+
+    private void restoreRegisterSwitches(String token) throws Exception {
+        if (FALSE_TEXT.equals(readValue("phoneRegister"))) {
+            publish(token, "phoneRegister", TRUE_TEXT, "restore-phone-register");
+        }
+        if (FALSE_TEXT.equals(readValue("emailRegister"))) {
+            publish(token, "emailRegister", TRUE_TEXT, "restore-email-register");
+        }
+    }
+
+    private void publish(String token, String configKey, String value, String reason) throws Exception {
+        mockMvc.perform(post("/admin/auth/config/save")
+                        .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"configKey\":\"" + configKey + "\",\"value\":\"" + value + "\",\"reason\":\""
+                                + reason
+                                + "\"}"))
+                .andExpect(status().isOk());
+    }
+
+    private int countAllAudit() {
+        return Integer.parseInt(queryStatus("SELECT COUNT(*) FROM admin_audit_log"));
+    }
+
+    private String queryStatus(String sql) {
+        try (Connection connection = DriverManager.getConnection(
+                        ADMIN_MYSQL.getJdbcUrl(), ADMIN_MYSQL.getUsername(), ADMIN_MYSQL.getPassword());
+                Statement statement = connection.createStatement();
+                ResultSet resultSet = statement.executeQuery(sql)) {
+            resultSet.next();
+            return resultSet.getString(1);
+        } catch (SQLException ex) {
+            throw new IllegalStateException(ex);
         }
     }
 

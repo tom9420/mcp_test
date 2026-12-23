@@ -99,6 +99,8 @@ public enum AuthConfigKey {
 
     private static final int AGREEMENT_MAX_LENGTH = 64;
 
+    private static final String AGREEMENT_PATTERN = "^[0-9]+(\\.[0-9]+){1,3}$";
+
     private final String keyName;
     private final AuthConfigValueType type;
     private final boolean readonlyFlag;
@@ -252,7 +254,7 @@ public enum AuthConfigKey {
     }
 
     private static String normalizedString(String trimmed) {
-        if (trimmed.length() > agreementMaxLength()) {
+        if (trimmed.length() > agreementMaxLength() || !trimmed.matches(AGREEMENT_PATTERN)) {
             throw invalidValue();
         }
         return trimmed;

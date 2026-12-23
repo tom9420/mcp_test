@@ -106,7 +106,7 @@ game-common
 | 库 | 内容 | 分片 |
 |---|---|---|
 | `user_db` | `user_account`、`user_credential`、`user_profile`、`user_device`、`user_refresh_token` | 不分片。独立用户库。 |
-| `config_db` | `shard_route`、配置类表，以及后台 `admin_*` 表 | 不分片。与用户库同机初始化。 |
+| `config_db` | `shard_route`、`auth_config`、配置类表，以及后台 `admin_*` 表 | 不分片。与用户库同机初始化。 |
 | `wallet_00` … `wallet_63` | 每个逻辑库一套钱包表 | 按 `user_id` 分片。 |
 
 用户注册只写用户库，不写资金库。钱包读写不访问用户库表。

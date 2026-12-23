@@ -12,12 +12,15 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** 通过 MyBatis-Plus 持久化登录注册配置。 */
 public final class PlusAuthConfigStore implements AuthConfigStore {
 
     private static final int READONLY_YES = 1;
+
+    private static final String VERSION_MISSING = "auth config version missing";
 
     private final AuthConfigMapper authConfigMapper;
     private final TransactionTemplate transactionTemplate;
@@ -82,16 +85,27 @@ public final class PlusAuthConfigStore implements AuthConfigStore {
 
     @Override
     public int publish(String configKey, String configValue) {
-        Integer version = transactionTemplate.execute(status -> publishInTx(configKey, configValue));
-        if (version == null) {
-            throw new IllegalStateException("auth config publish returned empty version");
+        return publishInTx(configKey, configValue);
+    }
+
+    @Override
+    public <T> T inPublishLock(Supplier<T> action) {
+        T result = transactionTemplate.execute(status -> {
+            AuthConfigEntity locked = authConfigMapper.lockByKey(AuthConfigKey.CONFIG_VERSION.key());
+            if (locked == null) {
+                throw new IllegalStateException(VERSION_MISSING);
+            }
+            return action.get();
+        });
+        if (result == null) {
+            throw new IllegalStateException("auth config publish returned empty result");
         }
-        return version;
+        return result;
     }
 
     private int publishInTx(String configKey, String configValue) {
         AuthConfigRecord currentVersion = findByKey(AuthConfigKey.CONFIG_VERSION.key())
-                .orElseThrow(() -> new IllegalStateException("auth config version missing"));
+                .orElseThrow(() -> new IllegalStateException(VERSION_MISSING));
         int nextVersion = Integer.parseInt(currentVersion.getConfigValue()) + 1;
         LocalDateTime now = utcNow();
         authConfigMapper.update(

@@ -174,6 +174,7 @@
 - 成功 `data`：`configVersion`、`authMethods`、`limits`、`agreementVersion`、`fixedRules`。
 - `authMethods` 含手机/邮箱/第三方开关。`appleLogin` 仅当平台为 `ios` 且后台开关打开时为 true。
 - `limits` 含短信与邮箱验证码频控。本接口只返回，不发送验证码。
+- 热路径一次批量读取目录键，命中有界本地缓存；启动时初始化种子，读路径不再逐键补种。
 - 缺 Header 或平台非法：400。
 
 后台发布见 [admin-rbac.md](admin-rbac.md)。

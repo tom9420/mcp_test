@@ -3,6 +3,7 @@ package com.gameapi.admin.service;
 import com.gameapi.admin.model.dto.AuthConfigRecord;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /** 登录注册配置存储。 */
 public interface AuthConfigStore {
@@ -36,4 +37,13 @@ public interface AuthConfigStore {
      * @return 发布后的版本
      */
     int publish(String configKey, String configValue);
+
+    /**
+     * 在版本行锁与同一事务内执行发布动作。
+     *
+     * @param action 锁内动作
+     * @param <T> 返回类型
+     * @return 动作结果
+     */
+    <T> T inPublishLock(Supplier<T> action);
 }

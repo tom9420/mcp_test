@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.gameapi.admin.service.AuthConfigService;
 import com.gameapi.boot.api.support.InMemoryAdminStore;
 import com.gameapi.boot.api.support.InMemoryAuthConfigStore;
 import com.gameapi.common.constant.AuthHeaders;
@@ -55,9 +56,13 @@ class AuthConfigApiTest {
     @Autowired
     private InMemoryAuthConfigStore authConfigStore;
 
+    @Autowired
+    private AuthConfigService authConfigService;
+
     @BeforeEach
     void resetConfig() {
         authConfigStore.reset();
+        authConfigService.invalidatePublishedCache();
     }
 
     @Test
@@ -158,6 +163,29 @@ class AuthConfigApiTest {
                 .andExpect(status().isOk());
         mockMvc.perform(clientGet("/api/auth/config", ClientHeaders.PLATFORM_H5))
                 .andExpect(jsonPath("$.data.limits.sms.accountHourly").value(OPS_SMS_HOURLY));
+    }
+
+    @Test
+    void overlongReasonIsRejected() throws Exception {
+        String token = login(ADMIN_USER, ADMIN_PASSWORD);
+        String overlong = "r".repeat(256);
+        mockMvc.perform(adminPost("/admin/auth/config/save", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(saveBody("smsCooldownSeconds", "90", overlong)))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(clientGet("/api/auth/config", ClientHeaders.PLATFORM_IOS))
+                .andExpect(jsonPath("$.data.limits.sms.cooldownSeconds").value(DEFAULT_SMS_COOLDOWN));
+    }
+
+    @Test
+    void agreementVersionRejectsScriptChars() throws Exception {
+        String token = login(ADMIN_USER, ADMIN_PASSWORD);
+        mockMvc.perform(adminPost("/admin/auth/config/save", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(saveBody("agreementVersion", "1.0.0<script>", "bad-agreement")))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(clientGet("/api/auth/config", ClientHeaders.PLATFORM_IOS))
+                .andExpect(jsonPath("$.data.agreementVersion").value("1.0.0"));
     }
 
     @Test
