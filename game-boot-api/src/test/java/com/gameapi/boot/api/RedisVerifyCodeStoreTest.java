@@ -16,6 +16,14 @@ import com.gameapi.user.service.VerifyCodeKeys;
 import com.gameapi.user.service.VerifyCodeWindows;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +47,10 @@ class RedisVerifyCodeStoreTest {
     private static final int COOLDOWN_TTL = 2;
 
     private static final int FAIL_LIMIT = 5;
+
+    private static final int CONCURRENT_THREADS = 8;
+
+    private static final int AWAIT_SECONDS = 10;
 
     private static GenericContainer<?> redisContainer;
 
@@ -138,6 +150,64 @@ class RedisVerifyCodeStoreTest {
     }
 
     @Test
+    void expiredOwnerCannotDeleteNewLock() throws Exception {
+        assertTrue(store.tryLock(VerifyCodeChannel.SMS, "1:2025550101", "owner-a", 1));
+        Thread.sleep(Duration.ofSeconds(2).toMillis());
+        assertTrue(store.tryLock(VerifyCodeChannel.SMS, "1:2025550101", "owner-b", 5));
+        store.unlock(VerifyCodeChannel.SMS, "1:2025550101", "owner-a");
+        assertFalse(store.tryLock(VerifyCodeChannel.SMS, "1:2025550101", "owner-c", 5));
+        store.unlock(VerifyCodeChannel.SMS, "1:2025550101", "owner-b");
+        assertTrue(store.tryLock(VerifyCodeChannel.SMS, "1:2025550101", "owner-c", 5));
+    }
+
+    @Test
+    void consumeSucceedsOnlyOnce() {
+        VerifyCodeRecordDTO record = record("req-once", "hash-once", "1:2025550101");
+        store.saveIssuedCode(record, VerifyCodeChannel.SMS, 30, 1);
+        assertTrue(store.consumeCode(record, VerifyCodeChannel.SMS));
+        assertFalse(store.consumeCode(record, VerifyCodeChannel.SMS));
+        assertNull(store.findByRequestId("req-once"));
+    }
+
+    @Test
+    void concurrentConsumeSucceedsOnlyOnce() throws Exception {
+        VerifyCodeRecordDTO record = record("req-race", "hash-race", "1:2025550101");
+        store.saveIssuedCode(record, VerifyCodeChannel.SMS, 30, 1);
+        AtomicInteger successes = new AtomicInteger();
+        runConcurrent(() -> {
+            if (store.consumeCode(record, VerifyCodeChannel.SMS)) {
+                successes.incrementAndGet();
+            }
+        });
+        assertEquals(1, successes.get());
+        assertNull(store.findByRequestId("req-race"));
+    }
+
+    @Test
+    void tryIncrementStopsAtLimit() {
+        String key = VerifyCodeKeys.accountHour(
+                VerifyCodeChannel.SMS, "1:2025550101", Instant.parse("2026-12-23T10:15:00Z"));
+        assertTrue(countStore.tryIncrement(key, 30, 1));
+        assertFalse(countStore.tryIncrement(key, 30, 1));
+        countStore.decrement(key);
+        assertEquals(0, countStore.readCount(key));
+    }
+
+    @Test
+    void concurrentTryIncrementDoesNotPierceLimit() throws Exception {
+        String key = VerifyCodeKeys.accountHour(
+                VerifyCodeChannel.SMS, "1:2025550198", Instant.parse("2026-12-23T10:15:00Z"));
+        AtomicInteger successes = new AtomicInteger();
+        runConcurrent(() -> {
+            if (countStore.tryIncrement(key, 30, 1)) {
+                successes.incrementAndGet();
+            }
+        });
+        assertEquals(1, successes.get());
+        assertEquals(1, countStore.readCount(key));
+    }
+
+    @Test
     void verifyTokenHasTtl() {
         store.saveVerifyToken(
                 "token-hash",
@@ -175,6 +245,32 @@ class RedisVerifyCodeStoreTest {
         isolated.stop();
         factory.destroy();
         assertThrows(RuntimeException.class, isolatedStore::ping);
+    }
+
+    private static void runConcurrent(Runnable action) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(CONCURRENT_THREADS);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<?>> futures = new ArrayList<>();
+        try {
+            for (int i = 0; i < CONCURRENT_THREADS; i++) {
+                futures.add(pool.submit(() -> {
+                    try {
+                        start.await(AWAIT_SECONDS, TimeUnit.SECONDS);
+                    } catch (InterruptedException ex) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException("concurrent start interrupted", ex);
+                    }
+                    action.run();
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> future : futures) {
+                future.get(AWAIT_SECONDS, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     private static VerifyCodeRecordDTO record(String requestId, String hash, String target) {

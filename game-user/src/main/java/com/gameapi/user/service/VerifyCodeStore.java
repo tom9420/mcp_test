@@ -65,12 +65,13 @@ public interface VerifyCodeStore {
     int incrementFail(VerifyCodeRecordDTO record, VerifyCodeChannel channel, int maxFail);
 
     /**
-     * 校验成功后删除验证码。
+     * 校验成功后删除验证码。同一请求号仅第一次消费成功。
      *
      * @param record 当前记录
      * @param channel 通道
+     * @return 本次消费成功时返回 true
      */
-    void consumeCode(VerifyCodeRecordDTO record, VerifyCodeChannel channel);
+    boolean consumeCode(VerifyCodeRecordDTO record, VerifyCodeChannel channel);
 
     /**
      * 保存未使用的校验令牌。

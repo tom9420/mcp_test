@@ -129,21 +129,55 @@ public final class InMemoryVerifyCodeStore implements VerifyCodeStore, VerifyCod
     }
 
     @Override
-    public void consumeCode(VerifyCodeRecordDTO record, VerifyCodeChannel channel) {
+    public synchronized boolean consumeCode(VerifyCodeRecordDTO record, VerifyCodeChannel channel) {
         String currentKey = VerifyCodeKeys.current(channel, record.getTargetKey());
+        VerifyCodeRecordDTO current = records.get(currentKey);
+        if (current == null || !record.getCodeRequestId().equals(current.getCodeRequestId())) {
+            return false;
+        }
         records.remove(currentKey);
         requestIndex.remove(record.getCodeRequestId());
         values.remove(currentKey);
+        return true;
     }
 
     @Override
-    public int incrementCount(String key, int ttlSeconds) {
+    public synchronized int incrementCount(String key, int ttlSeconds) {
         ping();
         purge(key);
         TimedValue current = values.get(key);
         int next = current == null ? 1 : Integer.parseInt(current.value) + 1;
         values.put(key, TimedValue.of(Integer.toString(next), ttlSeconds));
         return next;
+    }
+
+    @Override
+    public synchronized boolean tryIncrement(String key, int ttlSeconds, int limit) {
+        ping();
+        purge(key);
+        TimedValue current = values.get(key);
+        int value = current == null ? 0 : Integer.parseInt(current.value);
+        if (value >= limit) {
+            return false;
+        }
+        values.put(key, TimedValue.of(Integer.toString(value + 1), ttlSeconds));
+        return true;
+    }
+
+    @Override
+    public synchronized void decrement(String key) {
+        ping();
+        purge(key);
+        TimedValue current = values.get(key);
+        if (current == null) {
+            return;
+        }
+        int value = Integer.parseInt(current.value);
+        if (value <= 1) {
+            values.remove(key);
+            return;
+        }
+        values.put(key, TimedValue.until(Integer.toString(value - 1), current.expiresAt));
     }
 
     @Override
@@ -177,6 +211,10 @@ public final class InMemoryVerifyCodeStore implements VerifyCodeStore, VerifyCod
 
         private static TimedValue of(String value, int ttlSeconds) {
             return new TimedValue(value, Instant.now().plusSeconds(ttlSeconds));
+        }
+
+        private static TimedValue until(String value, Instant expiresAt) {
+            return new TimedValue(value, expiresAt);
         }
 
         private boolean expired() {

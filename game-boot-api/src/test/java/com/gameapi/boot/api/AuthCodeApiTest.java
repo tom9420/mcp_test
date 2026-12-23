@@ -1,6 +1,8 @@
 package com.gameapi.boot.api;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,6 +15,13 @@ import com.gameapi.common.constant.AuthHeaders;
 import com.gameapi.common.constant.ClientHeaders;
 import com.gameapi.common.enums.ApiCodes;
 import com.jayway.jsonpath.JsonPath;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -94,6 +103,7 @@ class AuthCodeApiTest {
 
     @Test
     void failedSendDoesNotCountOrOverride() throws Exception {
+        publish("smsAccountHourly", "1", "sms-hourly-fail");
         sender.failNext();
         sendPhone("PHONE_REGISTER", PHONE, DEVICE)
                 .andExpect(status().isBadRequest())
@@ -234,6 +244,66 @@ class AuthCodeApiTest {
                 .andExpect(jsonPath("$.code").value(ApiCodes.CODE_RATE_LIMITED.name()));
     }
 
+    @Test
+    void oversizedTargetIsRejectedWithoutSend() throws Exception {
+        publish("smsAccountHourly", "1", "sms-hourly-oversize");
+        String oversized = "1".repeat(129);
+        mockMvc.perform(client(post("/api/auth/code/send"), DEVICE)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(phoneJson("PHONE_REGISTER", oversized)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.BAD_REQUEST.name()));
+        assertNull(sender.lastCode());
+        sendPhone("PHONE_REGISTER", PHONE, DEVICE).andExpect(status().isOk());
+    }
+
+    @Test
+    void concurrentVerifySucceedsOnlyOnce() throws Exception {
+        MvcResult sent = sendPhone("PHONE_REGISTER", PHONE, DEVICE)
+                .andExpect(status().isOk())
+                .andReturn();
+        String requestId = JsonPath.read(sent.getResponse().getContentAsString(), "$.data.codeRequestId");
+        String code = sender.lastCode();
+        int successes = runConcurrent(
+                8, () -> mockMvc.perform(verifyBody("PHONE_REGISTER", PHONE, COUNTRY, code, requestId, DEVICE))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus());
+        assertEquals(1, successes);
+    }
+
+    @Test
+    void concurrentIpLimitIsNotPierced() throws Exception {
+        publish("smsIpHourly", "1", "sms-ip-one");
+        publish("smsCooldownSeconds", "1", "sms-cd-ip");
+        int successes = runConcurrent(6, new IndexedCall() {
+            @Override
+            public int call(int index) throws Exception {
+                return mockMvc.perform(phoneSend("PHONE_REGISTER", "20255502" + index, "device-ip-" + index))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus();
+            }
+        });
+        assertEquals(1, successes);
+    }
+
+    @Test
+    void concurrentDeviceLimitIsNotPierced() throws Exception {
+        publish("smsDeviceHourly", "1", "sms-device-one");
+        publish("smsCooldownSeconds", "1", "sms-cd-device-concurrent");
+        int successes = runConcurrent(6, new IndexedCall() {
+            @Override
+            public int call(int index) throws Exception {
+                return mockMvc.perform(phoneSend("PHONE_REGISTER", "20255503" + index, DEVICE))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus();
+            }
+        });
+        assertEquals(1, successes);
+    }
+
     private ResultActions sendPhone(String scene, String phone, String device) throws Exception {
         return mockMvc.perform(phoneSend(scene, phone, device));
     }
@@ -315,5 +385,44 @@ class AuthCodeApiTest {
 
     private static String phoneJson(String scene, String phone) {
         return "{\"scene\":\"" + scene + "\",\"target\":\"" + phone + "\",\"countryCode\":\"" + COUNTRY + "\"}";
+    }
+
+    private int runConcurrent(int threads, StatusCall call) throws Exception {
+        return runConcurrent(threads, index -> call.call());
+    }
+
+    private int runConcurrent(int threads, IndexedCall call) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Integer>> futures = new ArrayList<>();
+        try {
+            for (int i = 0; i < threads; i++) {
+                int index = i;
+                futures.add(pool.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    return call.call(index);
+                }));
+            }
+            start.countDown();
+            int successes = 0;
+            for (Future<Integer> future : futures) {
+                if (future.get(10, TimeUnit.SECONDS) == 200) {
+                    successes++;
+                }
+            }
+            return successes;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @FunctionalInterface
+    private interface StatusCall {
+        int call() throws Exception;
+    }
+
+    @FunctionalInterface
+    private interface IndexedCall {
+        int call(int index) throws Exception;
     }
 }

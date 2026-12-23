@@ -75,17 +75,4 @@ public final class VerifyCodePolicy {
     public static int deviceHourly(VerifyCodeChannel channel, VerifyCodeLimitSnapshotDTO snapshot) {
         return channel == VerifyCodeChannel.SMS ? snapshot.getSmsDeviceHourly() : snapshot.getEmailDeviceHourly();
     }
-
-    /**
-     * 读取日满不自动加次数开关。本任务不据此提前恢复日计数。
-     *
-     * @param channel 通道
-     * @param snapshot 已发布快照
-     * @return 开关值
-     */
-    public static boolean dailyFullNoAutoIncrease(VerifyCodeChannel channel, VerifyCodeLimitSnapshotDTO snapshot) {
-        return channel == VerifyCodeChannel.SMS
-                ? snapshot.isSmsDailyFullNoAutoIncrease()
-                : snapshot.isEmailDailyFullNoAutoIncrease();
-    }
 }

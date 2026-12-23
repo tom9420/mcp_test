@@ -1,5 +1,6 @@
 package com.gameapi.user.service;
 
+import com.gameapi.common.exception.ApiException;
 import com.gameapi.common.util.UtcTimes;
 import com.gameapi.user.constant.VerifyCodeLimits;
 import com.gameapi.user.enums.VerifyCodeChannel;
@@ -10,6 +11,8 @@ import com.gameapi.user.model.dto.VerifyCodeSendCommandDTO;
 import com.gameapi.user.model.dto.VerifyCodeSendResultDTO;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 
@@ -59,35 +62,17 @@ public final class VerifyCodeSendSupport {
             throw VerifyCodeFaults.cooldown();
         }
         try {
-            rejectIfBlocked(command, channel, targetKey, snapshot);
+            rejectIfCooling(channel, targetKey);
             return issueAndSend(command, scene, targetKey, snapshot);
         } finally {
             store.unlock(channel, targetKey, lockToken);
         }
     }
 
-    private void rejectIfBlocked(
-            VerifyCodeSendCommandDTO command,
-            VerifyCodeChannel channel,
-            String targetKey,
-            VerifyCodeLimitSnapshotDTO snapshot) {
+    private void rejectIfCooling(VerifyCodeChannel channel, String targetKey) {
         if (store.coolingDown(channel, targetKey)) {
             throw VerifyCodeFaults.cooldown();
         }
-        Instant now = UtcTimes.now();
-        rejectIfReached(
-                countStore.readCount(VerifyCodeKeys.accountHour(channel, targetKey, now)),
-                VerifyCodePolicy.accountHourly(channel, snapshot));
-        rejectIfReached(
-                countStore.readCount(VerifyCodeKeys.accountDay(channel, targetKey, now)),
-                VerifyCodePolicy.accountDaily(channel, snapshot));
-        rejectIfReached(
-                countStore.readCount(VerifyCodeKeys.ipHour(channel, command.getClientIp(), now)),
-                VerifyCodePolicy.ipHourly(channel, snapshot));
-        rejectIfReached(
-                countStore.readCount(VerifyCodeKeys.deviceHour(channel, command.getDeviceId(), now)),
-                VerifyCodePolicy.deviceHourly(channel, snapshot));
-        VerifyCodePolicy.dailyFullNoAutoIncrease(channel, snapshot);
     }
 
     private VerifyCodeSendResultDTO issueAndSend(
@@ -98,11 +83,16 @@ public final class VerifyCodeSendSupport {
         VerifyCodeChannel channel = scene.channel();
         String code = nextCode();
         String requestId = UUID.randomUUID().toString();
-        dispatch(channel, targetKey, code);
+        ReservedCounts reserved = reserveCounts(command, channel, targetKey, snapshot);
+        try {
+            dispatch(channel, targetKey, code);
+        } catch (ApiException ex) {
+            reserved.rollback(countStore);
+            throw ex;
+        }
         int ttl = VerifyCodePolicy.ttlSeconds(channel, snapshot);
         int cooldownSeconds = VerifyCodePolicy.cooldownSeconds(channel, snapshot);
         store.saveIssuedCode(newRecord(scene, targetKey, requestId, code), channel, ttl, cooldownSeconds);
-        countSuccess(command, channel, targetKey);
         if (log.isInfoEnabled()) {
             log.info("verification code issued scene={}", scene.name());
         }
@@ -122,14 +112,35 @@ public final class VerifyCodeSendSupport {
                 .build();
     }
 
-    private void countSuccess(VerifyCodeSendCommandDTO command, VerifyCodeChannel channel, String targetKey) {
+    private ReservedCounts reserveCounts(
+            VerifyCodeSendCommandDTO command,
+            VerifyCodeChannel channel,
+            String targetKey,
+            VerifyCodeLimitSnapshotDTO snapshot) {
         Instant now = UtcTimes.now();
         int hourTtl = VerifyCodeWindows.hourTtlSeconds(now);
-        countStore.incrementCount(VerifyCodeKeys.accountHour(channel, targetKey, now), hourTtl);
-        countStore.incrementCount(
-                VerifyCodeKeys.accountDay(channel, targetKey, now), VerifyCodeWindows.dayTtlSeconds(now));
-        countStore.incrementCount(VerifyCodeKeys.ipHour(channel, command.getClientIp(), now), hourTtl);
-        countStore.incrementCount(VerifyCodeKeys.deviceHour(channel, command.getDeviceId(), now), hourTtl);
+        ReservedCounts reserved = new ReservedCounts();
+        reserved.hold(
+                countStore,
+                VerifyCodeKeys.accountHour(channel, targetKey, now),
+                hourTtl,
+                VerifyCodePolicy.accountHourly(channel, snapshot));
+        reserved.hold(
+                countStore,
+                VerifyCodeKeys.accountDay(channel, targetKey, now),
+                VerifyCodeWindows.dayTtlSeconds(now),
+                VerifyCodePolicy.accountDaily(channel, snapshot));
+        reserved.hold(
+                countStore,
+                VerifyCodeKeys.ipHour(channel, command.getClientIp(), now),
+                hourTtl,
+                VerifyCodePolicy.ipHourly(channel, snapshot));
+        reserved.hold(
+                countStore,
+                VerifyCodeKeys.deviceHour(channel, command.getDeviceId(), now),
+                hourTtl,
+                VerifyCodePolicy.deviceHourly(channel, snapshot));
+        return reserved;
     }
 
     private void dispatch(VerifyCodeChannel channel, String targetKey, String code) {
@@ -145,9 +156,23 @@ public final class VerifyCodeSendSupport {
         return String.format("%0" + VerifyCodeLimits.CODE_DIGITS + "d", value);
     }
 
-    private static void rejectIfReached(int current, int limit) {
-        if (current >= limit) {
-            throw VerifyCodeFaults.rateLimited();
+    private static final class ReservedCounts {
+
+        private final List<String> keys = new ArrayList<>();
+
+        private void hold(VerifyCodeCountStore countStore, String key, int ttlSeconds, int limit) {
+            if (!countStore.tryIncrement(key, ttlSeconds, limit)) {
+                rollback(countStore);
+                throw VerifyCodeFaults.rateLimited();
+            }
+            keys.add(key);
+        }
+
+        private void rollback(VerifyCodeCountStore countStore) {
+            for (int i = keys.size() - 1; i >= 0; i--) {
+                countStore.decrement(keys.get(i));
+            }
+            keys.clear();
         }
     }
 }

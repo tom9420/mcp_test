@@ -33,6 +33,15 @@ public final class RedisVerifyCodeAccess implements VerifyCodeStore {
             "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
             Long.class);
 
+    private static final DefaultRedisScript<Long> CONSUME_SCRIPT = new DefaultRedisScript<>(
+            "local current = redis.call('GET', KEYS[1]) "
+                    + "if not current then return 0 end "
+                    + "local requestId = redis.call('HGET', current, 'requestId') "
+                    + "if requestId ~= ARGV[1] then return 0 end "
+                    + "redis.call('DEL', current) redis.call('DEL', KEYS[1]) "
+                    + "return 1",
+            Long.class);
+
     private static final DefaultRedisScript<Long> FAIL_SCRIPT = new DefaultRedisScript<>(
             "local current = redis.call('HGET', KEYS[1], 'requestId') "
                     + "if current ~= ARGV[1] then return -1 end "
@@ -127,9 +136,10 @@ public final class RedisVerifyCodeAccess implements VerifyCodeStore {
     }
 
     @Override
-    public void consumeCode(VerifyCodeRecordDTO record, VerifyCodeChannel channel) {
-        redis.delete(VerifyCodeKeys.current(channel, record.getTargetKey()));
-        redis.delete(VerifyCodeKeys.request(record.getCodeRequestId()));
+    public boolean consumeCode(VerifyCodeRecordDTO record, VerifyCodeChannel channel) {
+        Long consumed = redis.execute(
+                CONSUME_SCRIPT, List.of(VerifyCodeKeys.request(record.getCodeRequestId())), record.getCodeRequestId());
+        return consumed != null && consumed == 1L;
     }
 
     @Override

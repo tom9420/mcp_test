@@ -75,7 +75,9 @@ public final class VerifyCodeService {
             store.incrementFail(record, scene.channel(), snapshot.getCodeFailInvalidateCount());
             throw VerifyCodeFaults.invalid();
         }
-        store.consumeCode(record, scene.channel());
+        if (!store.consumeCode(record, scene.channel())) {
+            throw VerifyCodeFaults.invalid();
+        }
         return issueToken(scene, targetKey, snapshot);
     }
 

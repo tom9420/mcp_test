@@ -19,4 +19,21 @@ public interface VerifyCodeCountStore {
      * @return 递增后的值
      */
     int incrementCount(String key, int ttlSeconds);
+
+    /**
+     * 在未达上限时原子预占一次计数。
+     *
+     * @param key 计数键
+     * @param ttlSeconds TTL
+     * @param limit 上限
+     * @return 预占成功时返回 true
+     */
+    boolean tryIncrement(String key, int ttlSeconds, int limit);
+
+    /**
+     * 发送失败时回滚一次预占计数。
+     *
+     * @param key 计数键
+     */
+    void decrement(String key);
 }
