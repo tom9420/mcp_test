@@ -6,7 +6,9 @@ Current unlock scope: `BUSINESS_BATCH` for `B1-T01`, `B1-T02`, `B1-T10`. Seamles
 
 ## C-end headers and time
 
-Internal `/internal/**` requests must send `X-Internal-Token` matching `GAME_INTERNAL_TOKEN`. Missing or wrong tokens are rejected. Non-test startup fails if `GAME_AUTH_TOKEN_SECRET` or `GAME_INTERNAL_TOKEN` is blank.
+Internal `/internal/**` requests must send `X-Internal-Token` matching `GAME_INTERNAL_TOKEN`. Missing or wrong tokens are rejected. Non-test startup fails if `GAME_AUTH_TOKEN_SECRET`, `GAME_INTERNAL_TOKEN`, or `GAME_ADMIN_JWT_SECRET` is blank.
+
+Admin `/admin/**` uses password login and a separate HS256 JWT. C-end tokens and the internal token cannot call admin APIs. Seed one super admin with `GAME_ADMIN_BOOTSTRAP_USERNAME` and `GAME_ADMIN_BOOTSTRAP_PASSWORD` when `config_db` has no super admin yet.
 
 All `/api/**` requests must send:
 

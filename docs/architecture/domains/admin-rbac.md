@@ -1,0 +1,171 @@
+# 管理后台登录与 RBAC 领域地图
+
+- 基线：本文件随 B1-T17 落地。
+- 表结构以 `sql/mysql/V6__admin.sql` 为准。回滚：`sql/mysql/R6__admin.sql`。Oracle 对照脚本：`sql/oracle/V1__admin.sql`、`sql/oracle/R1__admin.sql`。
+- 运行时仍使用 MySQL。Oracle 脚本只提供双库回滚方案。
+
+---
+
+## 1. 存储位置
+
+后台表全部在 `config_db`，与 C 端 `user_db` 分离。后台操作员不写入 `user_account`。
+
+初始化：`scripts/init-logical-dbs.sh` 对 `config_db` 执行 `V6__admin.sql`。
+
+---
+
+## 2. 表、索引与唯一键
+
+### 2.1 `admin_role`
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `role_id` | `BIGINT NOT NULL` | 主键 |
+| `role_code` | `VARCHAR(32) NOT NULL` | |
+| `role_name` | `VARCHAR(64) NOT NULL` | |
+| `status` | `TINYINT NOT NULL DEFAULT 1` | 1 正常 2 停用 |
+| `created_at` | `DATETIME(3) NOT NULL` | |
+| `updated_at` | `DATETIME(3) NOT NULL` | |
+
+| 索引 | 列 |
+|---|---|
+| `PRIMARY KEY` | `(role_id)` |
+| `UNIQUE KEY uk_role_code` | `(role_code)` |
+
+种子角色：`SUPER_ADMIN`、`OPERATIONS`、`CUSTOMER_SERVICE`、`FINANCE`、`RISK`、`CHANNEL_OPERATIONS`、`READONLY_AUDIT`。
+
+### 2.2 `admin_permission`
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `permission_id` | `BIGINT NOT NULL` | 主键 |
+| `permission_code` | `VARCHAR(64) NOT NULL` | |
+| `created_at` | `DATETIME(3) NOT NULL` | |
+
+| 索引 | 列 |
+|---|---|
+| `PRIMARY KEY` | `(permission_id)` |
+| `UNIQUE KEY uk_permission_code` | `(permission_code)` |
+
+本轮权限码：`admin.session`、`permission.role.save`。
+
+### 2.3 `admin_role_permission`
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `role_id` | `BIGINT NOT NULL` | 联合主键 |
+| `permission_id` | `BIGINT NOT NULL` | 联合主键 |
+
+| 索引 | 列 |
+|---|---|
+| `PRIMARY KEY` | `(role_id, permission_id)` |
+| `KEY idx_permission_id` | `(permission_id)` |
+
+### 2.4 `admin_operator`
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `operator_id` | `BIGINT NOT NULL` | 主键 |
+| `login_name` | `VARCHAR(64) NOT NULL` | |
+| `password_hash` | `VARCHAR(255) NOT NULL` | |
+| `password_algo` | `VARCHAR(32) NOT NULL DEFAULT 'argon2id'` | |
+| `status` | `TINYINT NOT NULL DEFAULT 1` | 1 正常 2 停用 |
+| `failed_count` | `INT NOT NULL DEFAULT 0` | |
+| `locked_until` | `DATETIME(3) NULL` | |
+| `token_version` | `INT NOT NULL DEFAULT 1` | |
+| `created_at` | `DATETIME(3) NOT NULL` | |
+| `updated_at` | `DATETIME(3) NOT NULL` | |
+
+| 索引 | 列 |
+|---|---|
+| `PRIMARY KEY` | `(operator_id)` |
+| `UNIQUE KEY uk_login_name` | `(login_name)` |
+
+明文密码不落库。部署时若尚无超管，用环境变量种子创建一个超管。没有后台自助注册。
+
+### 2.5 `admin_operator_role`
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `operator_id` | `BIGINT NOT NULL` | 主键 |
+| `role_id` | `BIGINT NOT NULL` | |
+
+| 索引 | 列 |
+|---|---|
+| `PRIMARY KEY` | `(operator_id)` |
+| `KEY idx_role_id` | `(role_id)` |
+
+一名操作员当前只绑定一个角色。
+
+### 2.6 `admin_audit_log`
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `audit_id` | `BIGINT NOT NULL` | 主键 |
+| `operator_id` | `BIGINT NOT NULL` | |
+| `action` | `VARCHAR(64) NOT NULL` | |
+| `reason` | `VARCHAR(255) NOT NULL` | |
+| `before_value` | `TEXT NOT NULL` | |
+| `after_value` | `TEXT NOT NULL` | |
+| `created_at` | `DATETIME(3) NOT NULL` | |
+
+| 索引 | 列 |
+|---|---|
+| `PRIMARY KEY` | `(audit_id)` |
+| `KEY idx_operator_created` | `(operator_id, created_at)` |
+
+本轮只在角色权限保存时写入审计。不提供审计查询接口。
+
+---
+
+## 3. API
+
+统一响应信封字段：`code`、`message`、`data`、`serverTime`。后台 JSON 字段为驼峰。
+
+`/admin/**` 不走 C 端 Header，也不走内部 Token。除登录外都要求后台 JWT。
+
+### 3.1 `POST /admin/auth/login`
+
+请求：`loginName`、`password`。
+
+成功 `data`：`operatorId`、`token`、`roleCode`。
+
+- 密码 8–32 位，须含字母和数字。
+- 连续失败 5 次锁定 15 分钟。
+- 停用账号或停用角色不能登录。
+
+### 3.2 `GET /admin/auth/me`
+
+需要 `Authorization: Bearer <admin jwt>`。
+
+成功 `data`：`operatorId`、`loginName`、`roleCode`、`permissions`。
+
+JWT 只证明身份。每次请求读取库中最新账号状态、角色状态和权限。
+
+### 3.3 `POST /admin/auth/logout`
+
+需要后台 JWT。成功后递增 `token_version`，旧 JWT 下一次请求失效。
+
+### 3.4 `POST /admin/permission/role/save`
+
+请求：`roleCode`、`permissions`、`reason`。
+
+成功 `data`：`roleId`。
+
+- 未登录 401。
+- 非超管或缺 `permission.role.save`：403。
+- 无 `reason`：拒绝，权限不变。
+- 只更新已有角色的权限，不新建角色。
+- 操作员不能修改自己当前角色的权限。
+- 成功后写下审计：操作者、原因、前后值。
+
+---
+
+## 4. 认证规则
+
+- 登录方式：密码 + JWT（HS256）。
+- C 端 HMAC Token 不能通过后台鉴权。
+- 内部 `X-Internal-Token` 不能通过后台鉴权。
+- 路径先规范化，再匹配 `/admin` 前缀。
+- 账号停用或角色停用后，已签发 JWT 的下一次请求拒绝。
+- 数据范围不在本轮。

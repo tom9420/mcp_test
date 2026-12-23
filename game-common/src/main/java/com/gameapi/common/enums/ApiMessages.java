@@ -57,7 +57,23 @@ public enum ApiMessages {
     /** 客户端平台非法。 */
     INVALID_PLATFORM("X-Client-Platform must be h5, android or ios"),
     /** UTC+0 时区标识。 */
-    TIMEZONE_UTC0("UTC+0");
+    TIMEZONE_UTC0("UTC+0"),
+    /** 已登录但无权限。 */
+    FORBIDDEN("forbidden"),
+    /** 后台账号或密码错误。 */
+    ADMIN_LOGIN_FAILED("invalid admin credentials"),
+    /** 后台账号已锁定。 */
+    ADMIN_LOCKED("admin account is locked"),
+    /** 后台账号或角色已停用。 */
+    ADMIN_DISABLED("admin account or role is disabled"),
+    /** 后台密码不符合规则。 */
+    ADMIN_PASSWORD_INVALID("password must be 8-32 characters and contain letters and digits"),
+    /** 不能修改自己的角色或权限。 */
+    ADMIN_SELF_ROLE_FORBIDDEN("cannot change own role or permissions"),
+    /** 角色不存在。 */
+    ADMIN_ROLE_NOT_FOUND("admin role not found"),
+    /** 权限码非法。 */
+    ADMIN_PERMISSION_INVALID("permission code is invalid");
 
     private final String messageText;
 

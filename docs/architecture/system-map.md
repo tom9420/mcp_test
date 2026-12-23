@@ -1,6 +1,6 @@
 # 系统地图
 
-- 基线：`main` = `8b25800931c96106feaee050070fe9d11d68e9ef`。
+- 基线：`main` = `9a1334c362df5ba6eadd523cf42e851133df8c10`。
 - 模块、依赖、分片与不变量均按当前 Maven 模块、源码与 SQL 记录。
 - 需求与实现差异见 [system-requirements.md](system-requirements.md)。
 
@@ -11,9 +11,10 @@
 | 领域 | 文档 | 当前范围 |
 |---|---|---|
 | 用户与认证 | [domains/user-auth.md](domains/user-auth.md) | 用户库表、内部造数、Token 签发与校验、C 端登录态探测。 |
+| 管理后台登录与 RBAC | [domains/admin-rbac.md](domains/admin-rbac.md) | `config_db` 后台操作员、角色、权限、审计，以及密码登录、JWT、角色权限保存。 |
 | 钱包与流水 | [domains/wallet-ledger.md](domains/wallet-ledger.md) | `wallet_xx` 账户、偏好、幂等、流水，以及开户、摘要、切币种、内部四条资金接口。 |
 
-配置库、厂商、活动、风控、广告、分析的表已出现在 SQL 中，但对应业务模块仍是骨架，本批不单开领域地图。这些表的存在不等于业务已实现。
+配置库中的厂商、活动、风控、广告、分析表已出现在 SQL 中，但对应业务模块仍是骨架，本批不单开领域地图。这些表的存在不等于业务已实现。后台 RBAC 表也在 `config_db`，见后台领域地图。
 
 ---
 
@@ -24,6 +25,7 @@
 | `game-common` | 公共常量、错误码、统一 JSON 信封、UTC 时间、路径规范化。 | 无内部模块依赖。`pom.xml` 只有 Lombok 与测试依赖。 |
 | `game-shard` | 用户库与钱包库数据源、Hikari 池、逻辑分片、物理路由、禁止 `USE`/`setCatalog` 的连接包装。 | `game-common`，以及 JDBC / MySQL 驱动。 |
 | `game-user` | 用户创建、Argon2id 密码哈希、HMAC 访问 Token。 | `game-common`、`game-shard`、MyBatis-Plus、BouncyCastle。 |
+| `game-admin` | 后台操作员登录、HS256 JWT、七角色 RBAC、角色权限保存与审计写入。 | `game-common`、`game-user`、MyBatis-Plus。 |
 | `game-wallet` | 开户、摘要、切币种、内部入账/扣减/冻结/释放。 | `game-common`、`game-shard`、MyBatis-Plus。 |
 | `game-vendor` | 骨架。`package-info` 写明仅保留 Maven 模块。 | `game-common`、`game-shard`。 |
 | `game-activity` | 骨架。 | `game-common`、`game-shard`。 |
@@ -32,7 +34,7 @@
 | `game-analytics` | 骨架。 | `game-common`、`game-shard`。 |
 | `game-ingest` | 骨架。 | `game-common`、`game-shard`。 |
 | `game-gateway` | 骨架。 | `game-common`、`game-shard`。 |
-| `game-boot-api` | 当前唯一承载已实现 HTTP 业务的启动模块。 | `game-common`、`game-user`、`game-wallet`、`game-shard`、Spring Web。 |
+| `game-boot-api` | 当前唯一承载已实现 HTTP 业务的启动模块。 | `game-common`、`game-user`、`game-admin`、`game-wallet`、`game-shard`、Spring Web。 |
 | `game-boot-debit` | 启动骨架，注释写明本轮不新增业务接口。 | `game-shard`、Spring Web。 |
 | `game-boot-ingest` | 启动骨架。 | `game-shard`、Spring Web。 |
 | `game-boot-consumer` | 启动骨架。 | `game-shard`、Spring Web。 |
@@ -46,6 +48,7 @@
 ```text
 game-boot-api
   -> game-user
+  -> game-admin
   -> game-wallet
   -> game-shard
   -> game-common
@@ -60,6 +63,10 @@ game-vendor / game-activity / game-risk / game-ad / game-analytics / game-ingest
 game-user / game-wallet
   -> game-common
   -> game-shard
+
+game-admin
+  -> game-common
+  -> game-user
 
 game-shard
   -> game-common
@@ -99,7 +106,7 @@ game-common
 | 库 | 内容 | 分片 |
 |---|---|---|
 | `user_db` | `user_account`、`user_credential`、`user_profile`、`user_device`、`user_refresh_token` | 不分片。独立用户库。 |
-| `config_db` | `shard_route` 及配置类表 | 不分片。与用户库同机初始化。 |
+| `config_db` | `shard_route`、配置类表，以及后台 `admin_*` 表 | 不分片。与用户库同机初始化。 |
 | `wallet_00` … `wallet_63` | 每个逻辑库一套钱包表 | 按 `user_id` 分片。 |
 
 用户注册只写用户库，不写资金库。钱包读写不访问用户库表。
@@ -140,6 +147,8 @@ game-common
 15. **密码只存 Argon2id 慢哈希**。
 16. **`game-common` 不依赖 `spring-web`**。
 17. **结构、索引或核心契约变更必须更新对应领域地图。**
+18. **后台操作员与 C 端用户分离**：后台账号在 `config_db.admin_operator`，不写入 `user_account`。
+19. **后台 `/admin/**` 使用密码 + JWT**：C 端 Token 与内部 Token 都不能通过后台鉴权。JWT 只证明身份，权限每次从库读取。
 
 钱包连接池与钱包测试库固定 `READ-COMMITTED`，见 [system-requirements.md](system-requirements.md)。该项对用户库连接池尚未在 Java 侧同样显式固定。
 
@@ -162,5 +171,9 @@ game-common
 | `POST` | `/api/internal/wallet/debit` | `X-Internal-Token` |
 | `POST` | `/api/internal/wallet/hold` | `X-Internal-Token` |
 | `POST` | `/api/internal/wallet/release` | `X-Internal-Token` |
+| `POST` | `/admin/auth/login` | 无。账号密码 |
+| `GET` | `/admin/auth/me` | 后台 JWT |
+| `POST` | `/admin/auth/logout` | 后台 JWT |
+| `POST` | `/admin/permission/role/save` | 后台 JWT + 超管 + `permission.role.save` |
 
-完整注册登录、无缝钱包回调、C 端资金历史、Redeem 建单与审核尚未实现。
+完整注册登录、无缝钱包回调、C 端资金历史、Redeem 建单与审核尚未实现。后台用户查询、调账、提现审核、审计查询也不在本轮。
