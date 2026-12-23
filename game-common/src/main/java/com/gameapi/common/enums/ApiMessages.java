@@ -73,7 +73,17 @@ public enum ApiMessages {
     /** 角色不存在。 */
     ADMIN_ROLE_NOT_FOUND("admin role not found"),
     /** 权限码非法。 */
-    ADMIN_PERMISSION_INVALID("permission code is invalid");
+    ADMIN_PERMISSION_INVALID("permission code is invalid"),
+    /** 登录注册配置键非法。 */
+    AUTH_CONFIG_KEY_INVALID("auth config key is invalid"),
+    /** 登录注册配置值非法。 */
+    AUTH_CONFIG_VALUE_INVALID("auth config value is invalid"),
+    /** 固定规则只读。 */
+    AUTH_CONFIG_READONLY("auth config key is read-only"),
+    /** 至少保留一种登录方式。 */
+    AUTH_CONFIG_LAST_LOGIN("at least one login method must remain enabled"),
+    /** 至少保留一种注册方式。 */
+    AUTH_CONFIG_LAST_REGISTER("at least one register method must remain enabled");
 
     private final String messageText;
 

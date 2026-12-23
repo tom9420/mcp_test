@@ -21,6 +21,10 @@ final class AdminCatalogSeed {
 
     private static final long ROLE_SAVE_PERMISSION_ID = 1L + 1L;
 
+    private static final long AUTH_CONFIG_SAVE_PERMISSION_ID = ROLE_SAVE_PERMISSION_ID + 1L;
+
+    private static final long OPERATIONS_ROLE_ID = 1L + 1L;
+
     private final AdminRoleMapper roleMapper;
     private final AdminPermissionMapper permissionMapper;
     private final AdminRolePermissionMapper rolePermissionMapper;
@@ -42,8 +46,11 @@ final class AdminCatalogSeed {
         }
         ensurePermission(SESSION_PERMISSION_ID, AdminPermissionCode.ADMIN_SESSION.code(), now);
         ensurePermission(ROLE_SAVE_PERMISSION_ID, AdminPermissionCode.PERMISSION_ROLE_SAVE.code(), now);
+        ensurePermission(AUTH_CONFIG_SAVE_PERMISSION_ID, AdminPermissionCode.AUTH_CONFIG_SAVE.code(), now);
         ensureRolePermission(SUPER_ADMIN_ROLE_ID, SESSION_PERMISSION_ID);
         ensureRolePermission(SUPER_ADMIN_ROLE_ID, ROLE_SAVE_PERMISSION_ID);
+        ensureRolePermission(SUPER_ADMIN_ROLE_ID, AUTH_CONFIG_SAVE_PERMISSION_ID);
+        ensureRolePermission(OPERATIONS_ROLE_ID, AUTH_CONFIG_SAVE_PERMISSION_ID);
         for (long id = ROLE_SAVE_PERMISSION_ID; id <= AdminRoleCode.values().length; id++) {
             ensureRolePermission(id, SESSION_PERMISSION_ID);
         }
