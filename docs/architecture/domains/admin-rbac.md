@@ -47,7 +47,7 @@
 | `PRIMARY KEY` | `(permission_id)` |
 | `UNIQUE KEY uk_permission_code` | `(permission_code)` |
 
-本轮权限码：`admin.session`、`permission.role.save`。
+权限码：`admin.session`、`permission.role.save`、`auth.config.save`。`auth.config.save` 由 `sql/mysql/V7__auth_config.sql` 追加，默认授予 `SUPER_ADMIN` 与 `OPERATIONS`。
 
 ### 2.3 `admin_role_permission`
 
@@ -114,7 +114,26 @@
 | `PRIMARY KEY` | `(audit_id)` |
 | `KEY idx_operator_created` | `(operator_id, created_at)` |
 
-本轮只在角色权限保存时写入审计。不提供审计查询接口。
+角色权限保存与登录注册配置发布都会写入审计。不提供审计查询接口。
+
+### 2.7 `auth_config`
+
+表结构以 `sql/mysql/V7__auth_config.sql` 为准。回滚：`sql/mysql/R7__auth_config.sql`。Oracle 对照：`sql/oracle/V2__auth_config.sql`、`sql/oracle/R2__auth_config.sql`。
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `config_key` | `VARCHAR(64) NOT NULL` | 主键 |
+| `config_value` | `VARCHAR(255) NOT NULL` | |
+| `value_type` | `VARCHAR(16) NOT NULL` | `BOOL` / `INT` / `STRING` |
+| `readonly_flag` | `TINYINT NOT NULL DEFAULT 0` | 1 固定只读 |
+| `config_version` | `INT NOT NULL DEFAULT 1` | |
+| `updated_at` | `DATETIME(3) NOT NULL` | |
+
+| 索引 | 列 |
+|---|---|
+| `PRIMARY KEY` | `(config_key)` |
+
+一行一个配置键。可写项：方式开关、验证码频控、协议版本。固定规则只读。
 
 ---
 
@@ -158,6 +177,19 @@ JWT 只证明身份。每次请求读取库中最新账号状态、角色状态�
 - 只更新已有角色的权限，不新建角色。
 - 操作员不能修改自己当前角色的权限。
 - 成功后写下审计：操作者、原因、前后值。
+
+### 3.5 `POST /admin/auth/config/save`
+
+请求：`configKey`、`value`、`reason`。
+
+成功 `data`：`result`、`configKey`、`value`、`configVersion`。
+
+- 未登录 401。
+- 缺 `auth.config.save`：403。
+- 无 `reason`：拒绝，配置不变。
+- 固定规则键：拒绝，配置不变。
+- 成功后提升配置版本，并写下审计前后值。
+- 不提供后台配置查询接口，也不提供审计查询接口。
 
 ---
 

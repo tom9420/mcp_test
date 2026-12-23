@@ -34,6 +34,9 @@ public class AdminModuleConfiguration {
     /** 后台库事务模板 Bean 名。 */
     static final String TX_BEAN = "adminTransactionTemplate";
 
+    /** 后台库 JDBC URL 配置名。 */
+    static final String JDBC_URL_PROPERTY = "jdbc-url";
+
     /**
      * 提供后台 JWT 服务。
      *
@@ -76,7 +79,7 @@ public class AdminModuleConfiguration {
      * @return 操作员存储
      */
     @Bean
-    @ConditionalOnProperty(prefix = AdminDataSourceProperties.PREFIX, name = "jdbc-url")
+    @ConditionalOnProperty(prefix = AdminDataSourceProperties.PREFIX, name = JDBC_URL_PROPERTY)
     public AdminOperatorStore adminOperatorStore(
             AdminOperatorMapper operatorMapper,
             AdminOperatorRoleMapper operatorRoleMapper,
@@ -98,7 +101,7 @@ public class AdminModuleConfiguration {
      * @return 角色存储
      */
     @Bean
-    @ConditionalOnProperty(prefix = AdminDataSourceProperties.PREFIX, name = "jdbc-url")
+    @ConditionalOnProperty(prefix = AdminDataSourceProperties.PREFIX, name = JDBC_URL_PROPERTY)
     public AdminRoleStore adminRoleStore(
             AdminRoleMapper roleMapper,
             AdminPermissionMapper permissionMapper,
@@ -117,7 +120,7 @@ public class AdminModuleConfiguration {
      * @return 审计存储
      */
     @Bean
-    @ConditionalOnProperty(prefix = AdminDataSourceProperties.PREFIX, name = "jdbc-url")
+    @ConditionalOnProperty(prefix = AdminDataSourceProperties.PREFIX, name = JDBC_URL_PROPERTY)
     public AdminAuditStore adminAuditStore(
             AdminAuditLogMapper auditLogMapper, SnowflakeIdGenerator snowflakeIdGenerator) {
         return new PlusAdminAuditStore(auditLogMapper, snowflakeIdGenerator);

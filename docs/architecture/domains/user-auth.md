@@ -165,7 +165,20 @@
 
 该接口只验收 Token，不返回资料。
 
-### 3.3 尚未实现的认证能力
+### 3.3 C 端登录注册配置读取
+
+#### `GET /api/auth/config`
+
+- 不要求用户登录。
+- 需要 C 端 Header：`X-Client-Platform`、`X-App-Version`、`X-Device-Id`。
+- 成功 `data`：`configVersion`、`authMethods`、`limits`、`agreementVersion`、`fixedRules`。
+- `authMethods` 含手机/邮箱/第三方开关。`appleLogin` 仅当平台为 `ios` 且后台开关打开时为 true。
+- `limits` 含短信与邮箱验证码频控。本接口只返回，不发送验证码。
+- 缺 Header 或平台非法：400。
+
+后台发布见 [admin-rbac.md](admin-rbac.md)。
+
+### 3.4 尚未实现的认证能力
 
 下列能力在需求材料中出现过，但当前仓库没有对应 Controller：
 
@@ -176,6 +189,8 @@
 - 绑定手机号
 - 设置或找回邮箱密码
 - 刷新 Token、吊销 Token、设备绑定
+
+登录注册配置读取已实现，见 3.3。配置表在 `config_db.auth_config`，不在 `user_db`。
 
 `PasswordHasher.matches` 已实现，但当前没有登录接口调用它。
 
@@ -239,7 +254,7 @@
 
 | 点 | 当前代码 |
 |---|---|
-| 完整注册登录 | 未实现。只有内部造数、内部签发 Token、登录态探测。 |
+| 完整注册登录 | 未实现。只有内部造数、内部签发 Token、登录态探测、登录注册配置读取。 |
 | `user_device` / `user_refresh_token` | 表已建，代码未用。 |
 | 登录后校验账户冻结/注销 | 未做。只确认用户行存在。 |
 | 内部路径常量时间比较 | 路径已规范化；比较不是常量时间。Token 比较是常量时间。 |

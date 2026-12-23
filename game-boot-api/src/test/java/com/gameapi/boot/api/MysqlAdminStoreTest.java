@@ -120,6 +120,7 @@ class MysqlAdminStoreTest {
 
     private static void initSchema() throws Exception {
         applySql(Path.of("..", "sql", "mysql", "V6__admin.sql"));
+        applySql(Path.of("..", "sql", "mysql", "V7__auth_config.sql"));
     }
 
     private static void applySql(Path sqlFile) throws Exception {

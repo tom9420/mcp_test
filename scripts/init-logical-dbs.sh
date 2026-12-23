@@ -23,6 +23,7 @@ mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" user_db < "$ROOT/sql/mysql/V1__
 mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" config_db < "$ROOT/sql/mysql/V2__config.sql"
 mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" config_db < "$ROOT/sql/mysql/V2_1__shard_route_seed.sql"
 mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" config_db < "$ROOT/sql/mysql/V6__admin.sql"
+mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" config_db < "$ROOT/sql/mysql/V7__auth_config.sql"
 mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" -e \
   "CREATE USER IF NOT EXISTS '${MYSQL_USER}'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
    GRANT ALL ON user_db.* TO '${MYSQL_USER}'@'%';

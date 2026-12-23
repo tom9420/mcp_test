@@ -37,6 +37,10 @@ public final class InMemoryAdminStore implements AdminOperatorStore, AdminRoleSt
             permissions.add(AdminPermissionCode.ADMIN_SESSION.code());
             if (roleCode == AdminRoleCode.SUPER_ADMIN) {
                 permissions.add(AdminPermissionCode.PERMISSION_ROLE_SAVE.code());
+                permissions.add(AdminPermissionCode.AUTH_CONFIG_SAVE.code());
+            }
+            if (roleCode == AdminRoleCode.OPERATIONS) {
+                permissions.add(AdminPermissionCode.AUTH_CONFIG_SAVE.code());
             }
             roles.put(
                     roleCode.name(),
@@ -194,6 +198,20 @@ public final class InMemoryAdminStore implements AdminOperatorStore, AdminRoleSt
             return 0;
         }
         return rows.size();
+    }
+
+    /**
+     * 返回某操作员最近一条审计。
+     *
+     * @param operatorId 操作员 ID
+     * @return 审计文本，没有时返回空串
+     */
+    public String lastAudit(long operatorId) {
+        List<String> rows = audits.get(operatorId);
+        if (rows == null || rows.isEmpty()) {
+            return "";
+        }
+        return rows.get(rows.size() - 1);
     }
 
     private static AdminOperatorRecord copy(

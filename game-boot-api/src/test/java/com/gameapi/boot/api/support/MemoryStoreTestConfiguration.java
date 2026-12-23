@@ -1,6 +1,7 @@
 package com.gameapi.boot.api.support;
 
 import com.gameapi.admin.service.AdminOperatorStore;
+import com.gameapi.admin.service.AuthConfigStore;
 import com.gameapi.user.service.UserStore;
 import com.gameapi.wallet.service.WalletFundsStore;
 import com.gameapi.wallet.service.WalletStore;
@@ -37,6 +38,18 @@ public class MemoryStoreTestConfiguration {
     @Conditional(MissingAdminJdbcCondition.class)
     public InMemoryAdminStore memoryAdminStore() {
         return new InMemoryAdminStore();
+    }
+
+    /**
+     * 提供测试用登录注册配置存储。
+     *
+     * @return 内存配置存储
+     */
+    @Bean
+    @ConditionalOnMissingBean(AuthConfigStore.class)
+    @Conditional(MissingAdminJdbcCondition.class)
+    public InMemoryAuthConfigStore memoryAuthConfigStore() {
+        return new InMemoryAuthConfigStore();
     }
 
     /** 仅在未配置后台库 JDBC 时启用内存存储。 */

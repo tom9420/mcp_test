@@ -5,7 +5,9 @@ public enum AdminPermissionCode {
     /** 已登录后台会话。 */
     ADMIN_SESSION("admin.session"),
     /** 保存角色权限。 */
-    PERMISSION_ROLE_SAVE("permission.role.save");
+    PERMISSION_ROLE_SAVE("permission.role.save"),
+    /** 发布登录注册配置。 */
+    AUTH_CONFIG_SAVE("auth.config.save");
 
     private final String permissionCode;
 

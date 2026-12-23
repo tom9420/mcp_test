@@ -79,8 +79,10 @@ public final class AdminRoleService {
         if (permissionCodes == null || permissionCodes.isEmpty()) {
             throw invalidPermission();
         }
-        Set<String> allowed =
-                Set.of(AdminPermissionCode.ADMIN_SESSION.code(), AdminPermissionCode.PERMISSION_ROLE_SAVE.code());
+        Set<String> allowed = Set.of(
+                AdminPermissionCode.ADMIN_SESSION.code(),
+                AdminPermissionCode.PERMISSION_ROLE_SAVE.code(),
+                AdminPermissionCode.AUTH_CONFIG_SAVE.code());
         Set<String> unique = new LinkedHashSet<>();
         for (String code : permissionCodes) {
             if (code == null || !allowed.contains(code)) {
