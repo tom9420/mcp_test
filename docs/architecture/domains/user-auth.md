@@ -1,7 +1,7 @@
 # 用户与认证领域地图
 
-- 基线：`main` = `7fdeeeba06bb20e8054e76d4fb136142059ad662`。
-- 表结构以 `sql/mysql/V1__user.sql` 为准。
+- 基线：`main` = `77db0fb9c63ea12bddaeccc7e0157c905fb25937`，加上本任务公开注册实现。
+- 表结构以 `sql/mysql/V1__user.sql` 与 `sql/mysql/V8__user_register_identity.sql` 为准。
 - 当前 Java 只读写其中一部分表。已建但尚未被业务代码使用的表单独标明。
 
 ---
@@ -10,7 +10,7 @@
 
 用户与认证表全部在独立库 `user_db`，不按 `user_id` 拆到 `wallet_xx`。
 
-初始化脚本：`scripts/init-logical-dbs.sh` 对 `user_db` 执行 `V1__user.sql`。回滚：`sql/mysql/R1__user.sql`。
+初始化脚本：`scripts/init-logical-dbs.sh` 对 `user_db` 依次执行 `V1__user.sql` 与 `V8__user_register_identity.sql`。回滚：先 `sql/mysql/R8__user_register_identity.sql`，再 `sql/mysql/R1__user.sql`。Oracle 对照脚本为 `sql/oracle/V3__user_register_identity.sql` 与 `sql/oracle/R3__user_register_identity.sql`，只覆盖本次加列与唯一键；运行时仍是 MySQL 8.0。
 
 ---
 
@@ -24,6 +24,11 @@
 |---|---|---|
 | `user_id` | `BIGINT NOT NULL` | 主键 |
 | `login_name` | `VARCHAR(64) NOT NULL` | |
+| `country_code` | `VARCHAR(8) NULL` | 手机号注册写入规范化国家码 |
+| `phone` | `VARCHAR(20) NULL` | 手机号注册写入规范化号码 |
+| `email` | `VARCHAR(128) NULL` | 邮箱注册写入小写邮箱 |
+| `register_method` | `VARCHAR(16) NOT NULL DEFAULT 'INTERNAL'` | `PHONE` / `EMAIL` / `INTERNAL` |
+| `agreement_version` | `VARCHAR(64) NULL` | 公开注册写入当时已发布协议版本 |
 | `status` | `TINYINT NOT NULL DEFAULT 1` | 注释：1 正常 2 冻结 3 注销 |
 | `register_ip` | `VARCHAR(64) NULL` | |
 | `created_at` | `DATETIME(3) NOT NULL` | |
@@ -33,8 +38,10 @@
 |---|---|
 | `PRIMARY KEY` | `(user_id)` |
 | `UNIQUE KEY uk_login_name` | `(login_name)` |
+| `UNIQUE KEY uk_country_phone` | `(country_code, phone)` |
+| `UNIQUE KEY uk_email` | `(email)` |
 
-当前创建用户时写入 `user_id`、`login_name`、`status=1`、`created_at`、`updated_at`。`register_ip` 未写入。`AccountStatus` 枚举目前只定义 `NORMAL(1)`。
+内部造数写入 `user_id`、`login_name`、`register_method=INTERNAL`、`status=1`、`created_at`、`updated_at`。手机号、邮箱、国家码、协议版本保持 NULL。公开注册写入规范化身份、协议版本与 `register_ip`，并生成 `u` 加 `user_id` 的内部 `login_name`。空白身份值入库前转 NULL。`AccountStatus` 枚举目前只定义 `NORMAL(1)`。
 
 ### 2.2 `user_credential`
 
@@ -120,7 +127,7 @@
 
 ### 3.1 内部造数与签发
 
-这两条路径以 `/internal` 开头，需要 `X-Internal-Token`。它们不是公开注册或登录接口。`game-user` 的 `package-info` 写明完整注册接口不在本轮范围。
+这两条路径以 `/internal` 开头，需要 `X-Internal-Token`。它们不是公开注册或登录接口。内部造数继续使用调用方传入的 `loginName`。
 
 #### `POST /internal/users`
 
@@ -203,22 +210,49 @@
 - 请求：`scene`、`target`、`countryCode`、`code`、`codeRequestId`。
 - 成功 `data`：`verifyToken`。校验成功后该验证码立即失效。
 - 同一验证码版本错误次数达到固定值 5 后作废。
-- `verifyToken` 绑定场景与规范化目标，带 TTL，签发时为未使用。本任务不消费该令牌。
+- `verifyToken` 绑定场景与规范化目标，带 TTL，签发时为未使用。公开注册会一次性消费该令牌。
 
-验证码与频控存放 Redis，键前缀 `game:auth:code:`，全部带 TTL。验证码只存 HMAC 哈希。Redis 不可用时失败关闭。发送走可替换端口；未配置供应商时发送失败。本任务不新增 MySQL 表。
+验证码与频控存放 Redis，键前缀 `game:auth:code:`，全部带 TTL。验证码只存 HMAC 哈希。Redis 不可用时失败关闭。发送走可替换端口；未配置供应商时发送失败。
 
-### 3.5 尚未实现的认证能力
+### 3.5 手机号注册与邮箱验证码注册
+
+#### `POST /api/auth/register/phone`
+
+- 需要 C 端 Header：`X-Client-Platform`、`X-App-Version`、`X-Device-Id`。不要求用户登录。
+- 请求：`phone`、`countryCode`、`verifyToken`、`agreementAccepted`、`agreementVersion`。不收密码。
+- 成功 `data`：`token`、`userId`。
+- 请求出现非空 `password`：400，`REGISTER_PASSWORD_FORBIDDEN`。
+- 未勾选协议：400，`REGISTER_AGREEMENT_REQUIRED`。
+- 协议版本不是当前已发布版本，或格式非法：400，`REGISTER_AGREEMENT_MISMATCH`。
+- `phoneRegister` 关闭：400，`CODE_METHOD_DISABLED`。
+- `verifyToken` 必须是 `PHONE_REGISTER`，且目标等于规范化后的 `countryCode:phone`。无效、过期、已使用或场景/目标不匹配：400，`REGISTER_TOKEN_INVALID`。
+- 同一 `countryCode + phone` 已存在：409，`PHONE_EXISTS`。
+- 成功后签发既有 HMAC Token，不写 `user_credential`，并调用已有零余额开户。
+
+#### `POST /api/auth/register/email`
+
+- 需要 C 端 Header。不要求用户登录。
+- 请求：`email`、`verifyToken`、`agreementAccepted`、`agreementVersion`。不收密码。
+- 成功 `data`：`token`、`userId`、`passwordSet=false`。
+- 请求出现非空 `password`：400，`REGISTER_PASSWORD_FORBIDDEN`。
+- 协议、开关、令牌失败口径与手机号注册相同。`emailRegister` 关闭时拒绝。
+- `verifyToken` 必须是 `EMAIL_REGISTER`，且目标等于 trim 并转小写后的邮箱。
+- 同一邮箱已存在：409，`EMAIL_EXISTS`。
+- 成功后不写 `user_credential`，并调用已有零余额开户。
+
+注册主路径先校验 Header、参数、协议与开关，再一次性消费 `verifyToken`，然后在用户库同一事务写入 `user_account` 与 `user_profile`。唯一键冲突回滚用户事务。令牌在用户写入前消费；随后因重复账号失败时该令牌作废。用户提交成功后签发 Token，再开户。开户失败时注册接口返回失败，不回滚已提交的用户行。响应不返回手机号、邮箱、密码、验证码或 `verifyToken`。
+
+### 3.6 尚未实现的认证能力
 
 下列能力在需求材料中出现过，但当前仓库没有对应 Controller：
 
-- 手机号 / 邮箱注册
 - 手机验证码登录、邮箱验证码登录、邮箱密码登录
 - 第三方登录
 - 绑定手机号
 - 设置或找回邮箱密码
 - 刷新 Token、吊销 Token、设备绑定
 
-登录注册配置读取已实现，见 3.3。配置表在 `config_db.auth_config`，不在 `user_db`。验证码发送与校验已实现，见 3.4。
+登录注册配置读取已实现，见 3.3。配置表在 `config_db.auth_config`，不在 `user_db`。验证码发送与校验已实现，见 3.4。手机号与邮箱注册已实现，见 3.5。
 
 `PasswordHasher.matches` 已实现，但当前没有登录接口调用它。
 
@@ -282,7 +316,7 @@
 
 | 点 | 当前代码 |
 |---|---|
-| 完整注册登录 | 未实现。只有内部造数、内部签发 Token、登录态探测、登录注册配置读取、验证码发送与校验。 |
+| 完整注册登录 | 手机号与邮箱注册已实现。登录仍未实现。现有能力还包括内部造数、内部签发 Token、登录态探测、登录注册配置读取、验证码发送与校验。 |
 | `user_device` / `user_refresh_token` | 表已建，代码未用。 |
 | 登录后校验账户冻结/注销 | 未做。只确认用户行存在。 |
 | 内部路径常量时间比较 | 路径已规范化；比较不是常量时间。Token 比较是常量时间。 |

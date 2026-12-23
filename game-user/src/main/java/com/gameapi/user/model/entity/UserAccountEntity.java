@@ -20,6 +20,21 @@ public class UserAccountEntity {
     /** 登录名。 */
     private String loginName;
 
+    /** 规范化国家码。 */
+    private String countryCode;
+
+    /** 规范化手机号。 */
+    private String phone;
+
+    /** 小写邮箱。 */
+    private String email;
+
+    /** 注册方式。 */
+    private String registerMethod;
+
+    /** 注册时协议版本。 */
+    private String agreementVersion;
+
     /** 账户状态。 */
     private Integer status;
 

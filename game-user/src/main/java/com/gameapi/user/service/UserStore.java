@@ -1,5 +1,6 @@
 package com.gameapi.user.service;
 
+import com.gameapi.user.model.dto.RegisteredAccountCommandDTO;
 import com.gameapi.user.model.dto.UserRecord;
 import java.util.Optional;
 
@@ -14,6 +15,14 @@ public interface UserStore {
      * @return 用户记录
      */
     UserRecord create(String loginName, String passwordHash);
+
+    /**
+     * 公开注册创建用户。不写密码凭证。
+     *
+     * @param command 注册身份
+     * @return 用户记录
+     */
+    UserRecord createRegistered(RegisteredAccountCommandDTO command);
 
     /**
      * 按 ID 查找用户。

@@ -7,9 +7,12 @@ import com.gameapi.user.mapper.UserProfileMapper;
 import com.gameapi.user.service.AccessTokenService;
 import com.gameapi.user.service.PasswordHasher;
 import com.gameapi.user.service.PlusUserStore;
+import com.gameapi.user.service.RegisterService;
 import com.gameapi.user.service.SnowflakeIdGenerator;
 import com.gameapi.user.service.UserAccountService;
 import com.gameapi.user.service.UserStore;
+import com.gameapi.user.service.VerifyCodeHasher;
+import com.gameapi.user.service.VerifyCodeStore;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -95,6 +98,25 @@ public class UserModuleConfiguration {
     public UserAccountService userAccountService(
             UserStore userStore, PasswordHasher passwordHasher, AccessTokenService accessTokenService) {
         return new UserAccountService(userStore, passwordHasher, accessTokenService);
+    }
+
+    /**
+     * 提供公开注册服务。
+     *
+     * @param userStore 用户存储
+     * @param accessTokenService Token 服务
+     * @param verifyCodeStore 验证码存储
+     * @param verifyCodeHasher 令牌哈希器
+     * @return 注册服务
+     */
+    @Bean
+    @ConditionalOnBean({UserStore.class, VerifyCodeStore.class})
+    public RegisterService registerService(
+            UserStore userStore,
+            AccessTokenService accessTokenService,
+            VerifyCodeStore verifyCodeStore,
+            VerifyCodeHasher verifyCodeHasher) {
+        return new RegisterService(userStore, accessTokenService, verifyCodeStore, verifyCodeHasher);
     }
 
     private static long parseWorkerId(String workerId) {

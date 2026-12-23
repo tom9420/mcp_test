@@ -9,7 +9,7 @@ import com.gameapi.user.model.dto.UserRecord;
 import java.net.HttpURLConnection;
 import lombok.RequiredArgsConstructor;
 
-/** 内部用户创建与 Token 签发、校验。完整注册不在本轮范围。 */
+/** 内部用户创建与 Token 签发、校验。公开注册见 RegisterService。 */
 @RequiredArgsConstructor
 public class UserAccountService {
 
