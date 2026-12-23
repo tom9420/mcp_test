@@ -1,1 +1,2 @@
 com.gameapi.user.config.UserModuleConfiguration
+com.gameapi.user.config.VerifyCodeModuleConfiguration

@@ -7,6 +7,11 @@ spring:
     exclude:
       - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
       - com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisReactiveAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisRepositoriesAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.health.DataRedisHealthContributorAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.health.DataRedisReactiveHealthContributorAutoConfiguration
 
 game:
   user:
@@ -14,6 +19,10 @@ game:
   auth:
     token-secret: test-only-hmac-secret-not-for-prod
     token-ttl-seconds: 7200
+    code-hmac-secret: test-only-code-hmac-secret
+    trusted-proxies: ""
+  redis:
+    host: ""
   internal:
     token: test-internal-token
   admin:
