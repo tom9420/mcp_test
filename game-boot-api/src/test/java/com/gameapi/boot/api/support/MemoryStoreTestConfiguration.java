@@ -2,7 +2,8 @@ package com.gameapi.boot.api.support;
 
 import com.gameapi.admin.service.AdminOperatorStore;
 import com.gameapi.admin.service.AuthConfigStore;
-import com.gameapi.user.service.UserStore;
+import com.gameapi.user.service.OauthIdentityVerifier;
+import com.gameapi.user.service.UserLoginAccountStore;
 import com.gameapi.user.service.VerifyCodeCountStore;
 import com.gameapi.user.service.VerifyCodeSender;
 import com.gameapi.user.service.VerifyCodeStore;
@@ -27,9 +28,32 @@ public class MemoryStoreTestConfiguration {
      * @return 内存用户存储
      */
     @Bean
-    @ConditionalOnMissingBean(UserStore.class)
-    public UserStore memoryUserStore() {
+    @Conditional(MissingUserJdbcCondition.class)
+    public InMemoryUserStore memoryUserStore() {
         return new InMemoryUserStore();
+    }
+
+    /**
+     * 提供测试用登录存储。
+     *
+     * @param loginAccountStore 登录身份存储
+     * @return 内存登录存储
+     */
+    @Bean
+    @Conditional(MissingUserJdbcCondition.class)
+    public InMemoryLoginStore memoryLoginStore(UserLoginAccountStore loginAccountStore) {
+        return new InMemoryLoginStore(loginAccountStore);
+    }
+
+    /**
+     * 提供测试用第三方校验替身。
+     *
+     * @return 可控校验替身
+     */
+    @Bean
+    @ConditionalOnMissingBean(OauthIdentityVerifier.class)
+    public ControllableOauthIdentityVerifier controllableOauthIdentityVerifier() {
+        return new ControllableOauthIdentityVerifier();
     }
 
     /**
@@ -69,6 +93,23 @@ public class MemoryStoreTestConfiguration {
         @Override
         public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
             String jdbcUrl = context.getEnvironment().getProperty("game.admin-db.jdbc-url");
+            return jdbcUrl == null || jdbcUrl.isBlank();
+        }
+    }
+
+    /** 仅在未配置用户库 JDBC 时启用内存用户与登录存储。 */
+    static final class MissingUserJdbcCondition implements Condition {
+
+        /**
+         * 未配置 JDBC URL 时返回 true。
+         *
+         * @param context 条件上下文
+         * @param metadata 注解元数据
+         * @return 应启用内存存储时返回 true
+         */
+        @Override
+        public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
+            String jdbcUrl = context.getEnvironment().getProperty("game.user-db.jdbc-url");
             return jdbcUrl == null || jdbcUrl.isBlank();
         }
     }

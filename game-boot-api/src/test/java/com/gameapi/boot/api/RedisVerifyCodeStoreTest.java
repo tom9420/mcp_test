@@ -224,6 +224,21 @@ class RedisVerifyCodeStoreTest {
     }
 
     @Test
+    void consumeLoginVerifyTokenSucceedsOnlyOnce() {
+        store.saveVerifyToken(
+                "token-login",
+                VerifyTokenRecordDTO.builder()
+                        .scene("PHONE_LOGIN")
+                        .targetKey("1:2025550101")
+                        .used(false)
+                        .build(),
+                TOKEN_TTL);
+        assertTrue(store.consumeVerifyToken("token-login", "PHONE_LOGIN", "1:2025550101"));
+        assertFalse(store.consumeVerifyToken("token-login", "PHONE_LOGIN", "1:2025550101"));
+        assertFalse(store.consumeVerifyToken("token-login", "EMAIL_LOGIN", "1:2025550101"));
+    }
+
+    @Test
     void consumeVerifyTokenRejectsSceneOrTargetMismatch() {
         store.saveVerifyToken(
                 "token-mismatch",

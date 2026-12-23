@@ -1,0 +1,93 @@
+package com.gameapi.user.config;
+
+import com.gameapi.user.service.AccessTokenService;
+import com.gameapi.user.service.CodeLoginService;
+import com.gameapi.user.service.LoginSessionService;
+import com.gameapi.user.service.LoginStore;
+import com.gameapi.user.service.OauthIdentityVerifier;
+import com.gameapi.user.service.OauthLoginService;
+import com.gameapi.user.service.PasswordHasher;
+import com.gameapi.user.service.PasswordLoginService;
+import com.gameapi.user.service.UserLoginAccountStore;
+import com.gameapi.user.service.UserStore;
+import com.gameapi.user.service.VerifyCodeHasher;
+import com.gameapi.user.service.VerifyCodeStore;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/** 装配四种登录服务。 */
+@Configuration
+public class LoginServiceConfiguration {
+
+    /**
+     * 提供登录会话服务。
+     *
+     * @param userStore 用户存储
+     * @param loginAccountStore 登录身份存储
+     * @param loginStore 登录存储
+     * @param accessTokenService Token 服务
+     * @return 登录会话服务
+     */
+    @Bean
+    public LoginSessionService loginSessionService(
+            UserStore userStore,
+            UserLoginAccountStore loginAccountStore,
+            LoginStore loginStore,
+            AccessTokenService accessTokenService) {
+        return new LoginSessionService(userStore, loginAccountStore, loginStore, accessTokenService);
+    }
+
+    /**
+     * 提供验证码登录服务。
+     *
+     * @param loginAccountStore 登录身份存储
+     * @param verifyCodeStore 验证码存储
+     * @param verifyCodeHasher 令牌哈希器
+     * @param loginSessionService 登录会话
+     * @return 验证码登录服务
+     */
+    @Bean
+    public CodeLoginService codeLoginService(
+            UserLoginAccountStore loginAccountStore,
+            VerifyCodeStore verifyCodeStore,
+            VerifyCodeHasher verifyCodeHasher,
+            LoginSessionService loginSessionService) {
+        return new CodeLoginService(loginAccountStore, verifyCodeStore, verifyCodeHasher, loginSessionService);
+    }
+
+    /**
+     * 提供邮箱密码登录服务。
+     *
+     * @param userStore 用户存储
+     * @param loginAccountStore 登录身份存储
+     * @param loginStore 登录存储
+     * @param passwordHasher 密码哈希器
+     * @param loginSessionService 登录会话
+     * @return 密码登录服务
+     */
+    @Bean
+    public PasswordLoginService passwordLoginService(
+            UserStore userStore,
+            UserLoginAccountStore loginAccountStore,
+            LoginStore loginStore,
+            PasswordHasher passwordHasher,
+            LoginSessionService loginSessionService) {
+        return new PasswordLoginService(userStore, loginAccountStore, loginStore, passwordHasher, loginSessionService);
+    }
+
+    /**
+     * 提供第三方登录服务。
+     *
+     * @param loginStore 登录存储
+     * @param oauthIdentityVerifier 第三方校验器
+     * @param loginSessionService 登录会话
+     * @return 第三方登录服务
+     */
+    @Bean
+    public OauthLoginService oauthLoginService(
+            LoginStore loginStore,
+            OauthIdentityVerifier oauthIdentityVerifier,
+            LoginSessionService loginSessionService) {
+        return new OauthLoginService(loginStore, oauthIdentityVerifier, loginSessionService);
+    }
+}

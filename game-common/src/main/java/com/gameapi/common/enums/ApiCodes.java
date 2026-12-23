@@ -62,6 +62,20 @@ public enum ApiCodes {
     PHONE_EXISTS,
     /** 邮箱已注册。 */
     EMAIL_EXISTS,
+    /** 登录校验令牌无效、过期、已使用或场景目标不匹配。 */
+    LOGIN_TOKEN_INVALID,
+    /** 手机号或邮箱尚未注册。 */
+    LOGIN_ACCOUNT_NOT_FOUND,
+    /** 邮箱或密码不正确。 */
+    LOGIN_PASSWORD_INVALID,
+    /** 账号尚未设置密码。 */
+    LOGIN_PASSWORD_NOT_SET,
+    /** 密码登录已被锁定。 */
+    LOGIN_PASSWORD_LOCKED,
+    /** 账户状态不可登录。 */
+    LOGIN_ACCOUNT_DISABLED,
+    /** 第三方登录校验失败。 */
+    LOGIN_OAUTH_INVALID,
     /** 未预期内部错误。 */
     INTERNAL_ERROR
 }
