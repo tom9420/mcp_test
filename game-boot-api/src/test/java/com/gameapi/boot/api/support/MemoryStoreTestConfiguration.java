@@ -3,8 +3,12 @@ package com.gameapi.boot.api.support;
 import com.gameapi.admin.service.AdminOperatorStore;
 import com.gameapi.admin.service.AuthConfigStore;
 import com.gameapi.user.service.UserStore;
+import com.gameapi.user.service.VerifyCodeCountStore;
+import com.gameapi.user.service.VerifyCodeSender;
+import com.gameapi.user.service.VerifyCodeStore;
 import com.gameapi.wallet.service.WalletFundsStore;
 import com.gameapi.wallet.service.WalletStore;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Condition;
@@ -67,6 +71,41 @@ public class MemoryStoreTestConfiguration {
             String jdbcUrl = context.getEnvironment().getProperty("game.admin-db.jdbc-url");
             return jdbcUrl == null || jdbcUrl.isBlank();
         }
+    }
+
+    /**
+     * 提供测试用验证码存储。
+     *
+     * @return 内存验证码存储
+     */
+    @Bean
+    @ConditionalOnMissingBean(VerifyCodeStore.class)
+    public InMemoryVerifyCodeStore memoryVerifyCodeStore() {
+        return new InMemoryVerifyCodeStore();
+    }
+
+    /**
+     * 提供测试用验证码频控计数。与验证码存储共用同一内存实例。
+     *
+     * @param store 内存验证码存储
+     * @return 计数存储
+     */
+    @Bean
+    @ConditionalOnBean(InMemoryVerifyCodeStore.class)
+    @ConditionalOnMissingBean(VerifyCodeCountStore.class)
+    public VerifyCodeCountStore memoryVerifyCodeCountStore(InMemoryVerifyCodeStore store) {
+        return store;
+    }
+
+    /**
+     * 提供测试用可控发送替身。
+     *
+     * @return 发送替身
+     */
+    @Bean
+    @ConditionalOnMissingBean(VerifyCodeSender.class)
+    public ControllableVerifyCodeSender controllableVerifyCodeSender() {
+        return new ControllableVerifyCodeSender();
     }
 
     /**

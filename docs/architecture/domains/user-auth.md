@@ -1,6 +1,6 @@
 # 用户与认证领域地图
 
-- 基线：`main` = `8b25800931c96106feaee050070fe9d11d68e9ef`。
+- 基线：`main` = `7fdeeeba06bb20e8054e76d4fb136142059ad662`。
 - 表结构以 `sql/mysql/V1__user.sql` 为准。
 - 当前 Java 只读写其中一部分表。已建但尚未被业务代码使用的表单独标明。
 
@@ -179,11 +179,37 @@
 
 后台发布见 [admin-rbac.md](admin-rbac.md)。
 
-### 3.4 尚未实现的认证能力
+### 3.4 验证码发送与校验
+
+#### `POST /api/auth/code/send`
+
+- 需要 C 端 Header：`X-Client-Platform`、`X-App-Version`、`X-Device-Id`。
+- 请求：`scene`、`target`、`countryCode`。设备号只读 Header。
+- 成功 `data`：`codeRequestId`、`cooldownSeconds`。不返回验证码。
+- `scene`：`PHONE_REGISTER`、`PHONE_LOGIN`、`PHONE_BIND`、`EMAIL_REGISTER`、`EMAIL_LOGIN`、`EMAIL_PASSWORD_SET`、`EMAIL_PASSWORD_RESET`。
+- `EMAIL_PASSWORD_SET` 与 `PHONE_BIND` 必须带用户 Bearer Token，未登录 401。其余场景不要求登录。
+- 不查询账号是否存在。
+- 对应注册 / 登录开关关闭时拒绝。
+- 冷却期内拒绝重发。只有发送成功才计账号小时、账号日、IP 小时、设备小时。设备维度使用 `X-Device-Id`。
+- 短信与邮箱独立计数。同一邮箱各场景共享邮箱计数。
+- 小时窗、日窗按 UTC+0。日计数持续到 UTC+0 次日 0 点。无论 `dailyFullNoAutoIncrease` 真假，都不在满 10 小时后清零或另给额度。
+- 新码覆盖旧码。
+- 频控、冷却、有效期读取当前已发布 `auth_config`。
+
+#### `POST /api/auth/code/verify`
+
+- 需要 C 端 Header。不要求用户登录。
+- 请求：`scene`、`target`、`countryCode`、`code`、`codeRequestId`。
+- 成功 `data`：`verifyToken`。校验成功后该验证码立即失效。
+- 同一验证码版本错误次数达到固定值 5 后作废。
+- `verifyToken` 绑定场景与规范化目标，带 TTL，签发时为未使用。本任务不消费该令牌。
+
+验证码与频控存放 Redis，键前缀 `game:auth:code:`，全部带 TTL。验证码只存 HMAC 哈希。Redis 不可用时失败关闭。发送走可替换端口；未配置供应商时发送失败。本任务不新增 MySQL 表。
+
+### 3.5 尚未实现的认证能力
 
 下列能力在需求材料中出现过，但当前仓库没有对应 Controller：
 
-- 验证码发送与校验
 - 手机号 / 邮箱注册
 - 手机验证码登录、邮箱验证码登录、邮箱密码登录
 - 第三方登录
@@ -191,7 +217,7 @@
 - 设置或找回邮箱密码
 - 刷新 Token、吊销 Token、设备绑定
 
-登录注册配置读取已实现，见 3.3。配置表在 `config_db.auth_config`，不在 `user_db`。
+登录注册配置读取已实现，见 3.3。配置表在 `config_db.auth_config`，不在 `user_db`。验证码发送与校验已实现，见 3.4。
 
 `PasswordHasher.matches` 已实现，但当前没有登录接口调用它。
 
@@ -255,7 +281,7 @@
 
 | 点 | 当前代码 |
 |---|---|
-| 完整注册登录 | 未实现。只有内部造数、内部签发 Token、登录态探测、登录注册配置读取。 |
+| 完整注册登录 | 未实现。只有内部造数、内部签发 Token、登录态探测、登录注册配置读取、验证码发送与校验。 |
 | `user_device` / `user_refresh_token` | 表已建，代码未用。 |
 | 登录后校验账户冻结/注销 | 未做。只确认用户行存在。 |
 | 内部路径常量时间比较 | 路径已规范化；比较不是常量时间。Token 比较是常量时间。 |

@@ -10,6 +10,11 @@ spring:
     exclude:
       - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
       - com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisReactiveAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisRepositoriesAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.health.DataRedisHealthContributorAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.health.DataRedisReactiveHealthContributorAutoConfiguration
 
 management:
   endpoints:
@@ -23,6 +28,12 @@ game:
   auth:
     token-secret: ${GAME_AUTH_TOKEN_SECRET:}
     token-ttl-seconds: 7200
+    code-hmac-secret: ${GAME_AUTH_CODE_HMAC_SECRET:}
+    trusted-proxies: ${GAME_AUTH_TRUSTED_PROXIES:}
+  redis:
+    host: ${GAME_REDIS_HOST:}
+    port: ${GAME_REDIS_PORT:${REDIS_PORT:6379}}
+    password: ${GAME_REDIS_PASSWORD:${REDIS_PASSWORD:}}
   internal:
     token: ${GAME_INTERNAL_TOKEN:}
   admin:

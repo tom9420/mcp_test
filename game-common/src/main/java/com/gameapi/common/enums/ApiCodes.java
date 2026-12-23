@@ -38,6 +38,18 @@ public enum ApiCodes {
     RELEASE_EXCEEDS_HOLD,
     /** 同一幂等键与首次请求不一致。 */
     IDEMPOTENCY_CONFLICT,
+    /** 验证码仍在冷却期。 */
+    CODE_COOLDOWN,
+    /** 验证码发送达到频控上限。 */
+    CODE_RATE_LIMITED,
+    /** 对应登录或注册方式已关闭。 */
+    CODE_METHOD_DISABLED,
+    /** 验证码错误、过期、作废或不匹配。 */
+    CODE_INVALID,
+    /** 验证码发送通道失败。 */
+    CODE_SEND_FAILED,
+    /** 验证码存储不可用。 */
+    CODE_STORE_UNAVAILABLE,
     /** 未预期内部错误。 */
     INTERNAL_ERROR
 }

@@ -1,0 +1,319 @@
+package com.gameapi.boot.api;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.gameapi.admin.service.AuthConfigService;
+import com.gameapi.boot.api.support.ControllableVerifyCodeSender;
+import com.gameapi.boot.api.support.InMemoryAuthConfigStore;
+import com.gameapi.boot.api.support.InMemoryVerifyCodeStore;
+import com.gameapi.common.constant.AuthHeaders;
+import com.gameapi.common.constant.ClientHeaders;
+import com.gameapi.common.enums.ApiCodes;
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/** 验证码发送与校验接口验收。 */
+@SpringBootTest
+@AutoConfigureMockMvc
+class AuthCodeApiTest {
+
+    private static final String PHONE = "2025550101";
+
+    private static final String COUNTRY = "1";
+
+    private static final String EMAIL = "User@Example.COM";
+
+    private static final String DEVICE = "device-code";
+
+    private static final int FAIL_LIMIT = 5;
+
+    private static final int DEFAULT_COOLDOWN = 60;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ControllableVerifyCodeSender sender;
+
+    @Autowired
+    private InMemoryVerifyCodeStore codeStore;
+
+    @Autowired
+    private InMemoryAuthConfigStore authConfigStore;
+
+    @Autowired
+    private AuthConfigService authConfigService;
+
+    @BeforeEach
+    void resetState() {
+        sender.reset();
+        codeStore.reset();
+        authConfigStore.reset();
+        authConfigService.invalidatePublishedCache();
+    }
+
+    @Test
+    void sendAndVerifyPhoneCodeIssuesVerifyToken() throws Exception {
+        MvcResult sent = sendPhone("PHONE_REGISTER", PHONE, DEVICE)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.codeRequestId").isString())
+                .andExpect(jsonPath("$.data.cooldownSeconds").value(DEFAULT_COOLDOWN))
+                .andExpect(jsonPath("$.data.code").doesNotExist())
+                .andReturn();
+        String requestId = JsonPath.read(sent.getResponse().getContentAsString(), "$.data.codeRequestId");
+        String code = sender.lastCode();
+        assertNotNull(code);
+        mockMvc.perform(verifyBody("PHONE_REGISTER", PHONE, COUNTRY, code, requestId, DEVICE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.verifyToken").isString())
+                .andExpect(jsonPath("$.serverTime").isString());
+        mockMvc.perform(verifyBody("PHONE_REGISTER", PHONE, COUNTRY, code, requestId, DEVICE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.CODE_INVALID.name()));
+    }
+
+    @Test
+    void cooldownRejectsResendWithoutCounting() throws Exception {
+        sendPhone("PHONE_LOGIN", PHONE, DEVICE).andExpect(status().isOk());
+        sendPhone("PHONE_LOGIN", PHONE, DEVICE)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.CODE_COOLDOWN.name()));
+    }
+
+    @Test
+    void failedSendDoesNotCountOrOverride() throws Exception {
+        sender.failNext();
+        sendPhone("PHONE_REGISTER", PHONE, DEVICE)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.CODE_SEND_FAILED.name()));
+        sendPhone("PHONE_REGISTER", PHONE, DEVICE).andExpect(status().isOk());
+    }
+
+    @Test
+    void newCodeOverridesOldCode() throws Exception {
+        publish("smsCooldownSeconds", "1", "short-cooldown");
+        MvcResult first = sendPhone("PHONE_REGISTER", PHONE, DEVICE)
+                .andExpect(status().isOk())
+                .andReturn();
+        String oldRequest = JsonPath.read(first.getResponse().getContentAsString(), "$.data.codeRequestId");
+        String oldCode = sender.lastCode();
+        Thread.sleep(1100L);
+        MvcResult second = sendPhone("PHONE_REGISTER", PHONE, DEVICE)
+                .andExpect(status().isOk())
+                .andReturn();
+        String newRequest = JsonPath.read(second.getResponse().getContentAsString(), "$.data.codeRequestId");
+        mockMvc.perform(verifyBody("PHONE_REGISTER", PHONE, COUNTRY, oldCode, oldRequest, DEVICE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.CODE_INVALID.name()));
+        mockMvc.perform(verifyBody("PHONE_REGISTER", PHONE, COUNTRY, sender.lastCode(), newRequest, DEVICE))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void fiveWrongAttemptsInvalidateCode() throws Exception {
+        MvcResult sent = sendPhone("PHONE_REGISTER", PHONE, DEVICE)
+                .andExpect(status().isOk())
+                .andReturn();
+        String requestId = JsonPath.read(sent.getResponse().getContentAsString(), "$.data.codeRequestId");
+        String code = sender.lastCode();
+        for (int i = 0; i < FAIL_LIMIT; i++) {
+            mockMvc.perform(verifyBody("PHONE_REGISTER", PHONE, COUNTRY, "000000", requestId, DEVICE))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ApiCodes.CODE_INVALID.name()));
+        }
+        mockMvc.perform(verifyBody("PHONE_REGISTER", PHONE, COUNTRY, code, requestId, DEVICE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.CODE_INVALID.name()));
+    }
+
+    @Test
+    void smsAndEmailCountersAreIndependent() throws Exception {
+        publish("smsAccountHourly", "1", "sms-hourly-one");
+        publish("smsCooldownSeconds", "1", "sms-cd-one");
+        sendPhone("PHONE_REGISTER", PHONE, DEVICE).andExpect(status().isOk());
+        Thread.sleep(1100L);
+        sendPhone("PHONE_REGISTER", PHONE, DEVICE)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.CODE_RATE_LIMITED.name()));
+        sendEmail("EMAIL_REGISTER", EMAIL, DEVICE).andExpect(status().isOk());
+    }
+
+    @Test
+    void emailScenesShareEmailCounter() throws Exception {
+        publish("emailAccountHourly", "1", "email-hourly-one");
+        publish("emailCooldownSeconds", "1", "email-cd-one");
+        sendEmail("EMAIL_REGISTER", EMAIL, DEVICE).andExpect(status().isOk());
+        Thread.sleep(1100L);
+        sendEmail("EMAIL_LOGIN", EMAIL, DEVICE)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.CODE_RATE_LIMITED.name()));
+    }
+
+    @Test
+    void deviceLimitUsesHeaderDeviceId() throws Exception {
+        publish("smsDeviceHourly", "1", "device-hourly-one");
+        publish("smsCooldownSeconds", "1", "sms-cd-device");
+        sendPhone("PHONE_REGISTER", "2025550102", DEVICE).andExpect(status().isOk());
+        Thread.sleep(1100L);
+        sendPhone("PHONE_REGISTER", "2025550103", DEVICE)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.CODE_RATE_LIMITED.name()));
+        sendPhone("PHONE_REGISTER", "2025550104", "device-other").andExpect(status().isOk());
+    }
+
+    @Test
+    void passwordSetRequiresLogin() throws Exception {
+        sendEmail("EMAIL_PASSWORD_SET", EMAIL, DEVICE)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ApiCodes.UNAUTHORIZED.name()));
+        String token = issueUserToken();
+        mockMvc.perform(emailSend("EMAIL_PASSWORD_SET", EMAIL, DEVICE)
+                        .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void phoneBindRequiresLogin() throws Exception {
+        sendPhone("PHONE_BIND", PHONE, DEVICE).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void disabledRegisterSwitchRejectsSend() throws Exception {
+        publish("phoneRegister", "false", "close-phone-register");
+        sendPhone("PHONE_REGISTER", PHONE, DEVICE)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.CODE_METHOD_DISABLED.name()));
+    }
+
+    @Test
+    void publishedCooldownIsUsed() throws Exception {
+        publish("smsCooldownSeconds", "90", "cooldown-90");
+        sendPhone("PHONE_REGISTER", PHONE, DEVICE)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.cooldownSeconds").value(90));
+    }
+
+    @Test
+    void missingHeaderIsRejected() throws Exception {
+        mockMvc.perform(post("/api/auth/code/send")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(phoneJson("PHONE_REGISTER", PHONE)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.MISSING_CLIENT_HEADER.name()));
+    }
+
+    @Test
+    void storeUnavailableFailsClosed() throws Exception {
+        codeStore.markUnavailable();
+        sendPhone("PHONE_REGISTER", PHONE, DEVICE)
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value(ApiCodes.CODE_STORE_UNAVAILABLE.name()));
+    }
+
+    @Test
+    void dailyLimitDoesNotRestoreAfterTenHours() throws Exception {
+        publish("smsAccountDaily", "1", "sms-daily-one");
+        publish("smsCooldownSeconds", "1", "sms-cd-daily");
+        publish("smsDailyFullNoAutoIncrease", "false", "allow-flag-false");
+        sendPhone("PHONE_REGISTER", PHONE, DEVICE).andExpect(status().isOk());
+        Thread.sleep(1100L);
+        sendPhone("PHONE_REGISTER", PHONE, DEVICE)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.CODE_RATE_LIMITED.name()));
+    }
+
+    private ResultActions sendPhone(String scene, String phone, String device) throws Exception {
+        return mockMvc.perform(phoneSend(scene, phone, device));
+    }
+
+    private ResultActions sendEmail(String scene, String email, String device) throws Exception {
+        return mockMvc.perform(emailSend(scene, email, device));
+    }
+
+    private MockHttpServletRequestBuilder phoneSend(String scene, String phone, String device) {
+        return client(post("/api/auth/code/send"), device)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(phoneJson(scene, phone));
+    }
+
+    private MockHttpServletRequestBuilder emailSend(String scene, String email, String device) {
+        return client(post("/api/auth/code/send"), device)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"scene\":\"" + scene + "\",\"target\":\"" + email + "\"}");
+    }
+
+    private MockHttpServletRequestBuilder verifyBody(
+            String scene, String target, String country, String code, String requestId, String device) {
+        return client(post("/api/auth/code/verify"), device)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"scene\":\""
+                        + scene
+                        + "\",\"target\":\""
+                        + target
+                        + "\",\"countryCode\":\""
+                        + country
+                        + "\",\"code\":\""
+                        + code
+                        + "\",\"codeRequestId\":\""
+                        + requestId
+                        + "\"}");
+    }
+
+    private void publish(String key, String value, String reason) throws Exception {
+        String token = adminLogin();
+        mockMvc.perform(post("/admin/auth/config/save")
+                        .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"configKey\":\"" + key + "\",\"value\":\"" + value + "\",\"reason\":\"" + reason
+                                + "\"}"))
+                .andExpect(status().isOk());
+    }
+
+    private String adminLogin() throws Exception {
+        MvcResult result = mockMvc.perform(post("/admin/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loginName\":\"admin\",\"password\":\"AdminPass1\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.data.token");
+    }
+
+    private String issueUserToken() throws Exception {
+        MvcResult created = mockMvc.perform(post("/internal/users")
+                        .header(AuthHeaders.INTERNAL_TOKEN, "test-internal-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loginName\":\"code-user\",\"password\":\"Secret123\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        Number userId = JsonPath.read(created.getResponse().getContentAsString(), "$.data.userId");
+        MvcResult issued = mockMvc.perform(post("/internal/auth/token")
+                        .header(AuthHeaders.INTERNAL_TOKEN, "test-internal-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":" + userId.longValue() + ",\"ttlSeconds\":60}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return JsonPath.read(issued.getResponse().getContentAsString(), "$.data.token");
+    }
+
+    private static MockHttpServletRequestBuilder client(MockHttpServletRequestBuilder builder, String device) {
+        return builder.header(ClientHeaders.PLATFORM, "h5")
+                .header(ClientHeaders.APP_VERSION, "1.0.0")
+                .header(ClientHeaders.DEVICE_ID, device);
+    }
+
+    private static String phoneJson(String scene, String phone) {
+        return "{\"scene\":\"" + scene + "\",\"target\":\"" + phone + "\",\"countryCode\":\"" + COUNTRY + "\"}";
+    }
+}

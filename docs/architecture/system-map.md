@@ -1,6 +1,6 @@
 # 系统地图
 
-- 基线：`main` = `9a1334c362df5ba6eadd523cf42e851133df8c10`。
+- 基线：`main` = `7fdeeeba06bb20e8054e76d4fb136142059ad662`。
 - 模块、依赖、分片与不变量均按当前 Maven 模块、源码与 SQL 记录。
 - 需求与实现差异见 [system-requirements.md](system-requirements.md)。
 
@@ -10,7 +10,7 @@
 
 | 领域 | 文档 | 当前范围 |
 |---|---|---|
-| 用户与认证 | [domains/user-auth.md](domains/user-auth.md) | 用户库表、内部造数、Token 签发与校验、C 端登录态探测、登录注册配置读取。 |
+| 用户与认证 | [domains/user-auth.md](domains/user-auth.md) | 用户库表、内部造数、Token 签发与校验、C 端登录态探测、登录注册配置读取、验证码发送与校验。 |
 | 管理后台登录与 RBAC | [domains/admin-rbac.md](domains/admin-rbac.md) | `config_db` 后台操作员、角色、权限、审计、登录注册配置表，以及密码登录、JWT、角色权限保存、配置发布。 |
 | 钱包与流水 | [domains/wallet-ledger.md](domains/wallet-ledger.md) | `wallet_xx` 账户、偏好、幂等、流水，以及开户、摘要、切币种、内部四条资金接口。 |
 
@@ -24,7 +24,7 @@
 |---|---|---|
 | `game-common` | 公共常量、错误码、统一 JSON 信封、UTC 时间、路径规范化。 | 无内部模块依赖。`pom.xml` 只有 Lombok 与测试依赖。 |
 | `game-shard` | 用户库与钱包库数据源、Hikari 池、逻辑分片、物理路由、禁止 `USE`/`setCatalog` 的连接包装。 | `game-common`，以及 JDBC / MySQL 驱动。 |
-| `game-user` | 用户创建、Argon2id 密码哈希、HMAC 访问 Token。 | `game-common`、`game-shard`、MyBatis-Plus、BouncyCastle。 |
+| `game-user` | 用户创建、Argon2id 密码哈希、HMAC 访问 Token、验证码发送与校验。 | `game-common`、`game-shard`、MyBatis-Plus、BouncyCastle、Redis。 |
 | `game-admin` | 后台操作员登录、HS256 JWT、七角色 RBAC、角色权限保存与审计写入、登录注册配置读取与发布。 | `game-common`、`game-user`、MyBatis-Plus。 |
 | `game-wallet` | 开户、摘要、切币种、内部入账/扣减/冻结/释放。 | `game-common`、`game-shard`、MyBatis-Plus。 |
 | `game-vendor` | 骨架。`package-info` 写明仅保留 Maven 模块。 | `game-common`、`game-shard`。 |
@@ -163,6 +163,8 @@ game-common
 | `GET` | `/api/system/time` | C 端 Header |
 | `GET` | `/api/auth/session` | C 端 Header + Bearer Token |
 | `GET` | `/api/auth/config` | C 端 Header |
+| `POST` | `/api/auth/code/send` | C 端 Header；设密 / 绑手机场景另需用户 Token |
+| `POST` | `/api/auth/code/verify` | C 端 Header |
 | `GET` | `/api/wallet/summary` | C 端 Header + Bearer Token |
 | `POST` | `/api/wallet/switch-currency` | C 端 Header + Bearer Token |
 | `POST` | `/internal/users` | `X-Internal-Token` |
@@ -178,4 +180,4 @@ game-common
 | `POST` | `/admin/permission/role/save` | 后台 JWT + 超管 + `permission.role.save` |
 | `POST` | `/admin/auth/config/save` | 后台 JWT + `auth.config.save` |
 
-完整注册登录、无缝钱包回调、C 端资金历史、Redeem 建单与审核尚未实现。后台用户查询、调账、提现审核、审计查询也不在本轮。登录注册配置读取与后台发布已实现。
+完整注册登录、无缝钱包回调、C 端资金历史、Redeem 建单与审核尚未实现。后台用户查询、调账、提现审核、审计查询也不在本轮。登录注册配置读取与后台发布已实现。验证码发送与校验已实现，热状态在 Redis。

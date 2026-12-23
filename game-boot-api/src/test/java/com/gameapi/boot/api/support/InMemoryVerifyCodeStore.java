@@ -1,0 +1,186 @@
+package com.gameapi.boot.api.support;
+
+import com.gameapi.user.enums.VerifyCodeChannel;
+import com.gameapi.user.model.dto.VerifyCodeRecordDTO;
+import com.gameapi.user.model.dto.VerifyTokenRecordDTO;
+import com.gameapi.user.service.VerifyCodeCountStore;
+import com.gameapi.user.service.VerifyCodeKeys;
+import com.gameapi.user.service.VerifyCodeStore;
+import java.time.Instant;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** 测试用内存验证码存储。条目带过期时刻，仅用于无 Redis 的接口测试。 */
+public final class InMemoryVerifyCodeStore implements VerifyCodeStore, VerifyCodeCountStore {
+
+    private final Map<String, TimedValue> values = new ConcurrentHashMap<>();
+
+    private final Map<String, VerifyCodeRecordDTO> records = new ConcurrentHashMap<>();
+
+    private final Map<String, String> requestIndex = new ConcurrentHashMap<>();
+
+    private volatile boolean available = true;
+
+    /** 标记存储不可用。 */
+    public void markUnavailable() {
+        available = false;
+    }
+
+    /** 清空并恢复可用。 */
+    public void reset() {
+        values.clear();
+        records.clear();
+        requestIndex.clear();
+        available = true;
+    }
+
+    @Override
+    public boolean tryLock(VerifyCodeChannel channel, String targetKey, String lockToken, int ttlSeconds) {
+        ping();
+        String key = VerifyCodeKeys.lock(channel, targetKey);
+        purge(key);
+        TimedValue previous = values.putIfAbsent(key, TimedValue.of(lockToken, ttlSeconds));
+        return previous == null;
+    }
+
+    @Override
+    public void unlock(VerifyCodeChannel channel, String targetKey, String lockToken) {
+        String key = VerifyCodeKeys.lock(channel, targetKey);
+        TimedValue current = values.get(key);
+        if (current != null && lockToken.equals(current.value)) {
+            values.remove(key);
+        }
+    }
+
+    @Override
+    public boolean coolingDown(VerifyCodeChannel channel, String targetKey) {
+        ping();
+        String key = VerifyCodeKeys.cooldown(channel, targetKey);
+        purge(key);
+        return values.containsKey(key);
+    }
+
+    @Override
+    public int readCount(String key) {
+        ping();
+        purge(key);
+        TimedValue current = values.get(key);
+        return current == null ? 0 : Integer.parseInt(current.value);
+    }
+
+    @Override
+    public void saveIssuedCode(
+            VerifyCodeRecordDTO record, VerifyCodeChannel channel, int ttlSeconds, int cooldownSeconds) {
+        ping();
+        String currentKey = VerifyCodeKeys.current(channel, record.getTargetKey());
+        VerifyCodeRecordDTO previous = records.remove(currentKey);
+        if (previous != null) {
+            requestIndex.remove(previous.getCodeRequestId());
+        }
+        records.put(currentKey, record);
+        requestIndex.put(record.getCodeRequestId(), currentKey);
+        values.put(VerifyCodeKeys.cooldown(channel, record.getTargetKey()), TimedValue.of("1", cooldownSeconds));
+        values.put(currentKey, TimedValue.of(record.getCodeRequestId(), ttlSeconds));
+    }
+
+    @Override
+    public VerifyCodeRecordDTO findByRequestId(String codeRequestId) {
+        ping();
+        String currentKey = requestIndex.get(codeRequestId);
+        if (currentKey == null) {
+            return null;
+        }
+        purge(currentKey);
+        if (!values.containsKey(currentKey)) {
+            requestIndex.remove(codeRequestId);
+            records.remove(currentKey);
+            return null;
+        }
+        VerifyCodeRecordDTO record = records.get(currentKey);
+        if (record == null || !codeRequestId.equals(record.getCodeRequestId())) {
+            return null;
+        }
+        return record;
+    }
+
+    @Override
+    public int incrementFail(VerifyCodeRecordDTO record, VerifyCodeChannel channel, int maxFail) {
+        ping();
+        String currentKey = VerifyCodeKeys.current(channel, record.getTargetKey());
+        VerifyCodeRecordDTO current = records.get(currentKey);
+        if (current == null || !record.getCodeRequestId().equals(current.getCodeRequestId())) {
+            return -1;
+        }
+        int fails = current.getFailCount() + 1;
+        if (fails >= maxFail) {
+            consumeCode(current, channel);
+            return fails;
+        }
+        records.put(
+                currentKey,
+                VerifyCodeRecordDTO.builder()
+                        .codeRequestId(current.getCodeRequestId())
+                        .codeHash(current.getCodeHash())
+                        .failCount(fails)
+                        .scene(current.getScene())
+                        .targetKey(current.getTargetKey())
+                        .build());
+        return fails;
+    }
+
+    @Override
+    public void consumeCode(VerifyCodeRecordDTO record, VerifyCodeChannel channel) {
+        String currentKey = VerifyCodeKeys.current(channel, record.getTargetKey());
+        records.remove(currentKey);
+        requestIndex.remove(record.getCodeRequestId());
+        values.remove(currentKey);
+    }
+
+    @Override
+    public int incrementCount(String key, int ttlSeconds) {
+        ping();
+        purge(key);
+        TimedValue current = values.get(key);
+        int next = current == null ? 1 : Integer.parseInt(current.value) + 1;
+        values.put(key, TimedValue.of(Integer.toString(next), ttlSeconds));
+        return next;
+    }
+
+    @Override
+    public void saveVerifyToken(String tokenHash, VerifyTokenRecordDTO record, int ttlSeconds) {
+        ping();
+        values.put(VerifyCodeKeys.verifyToken(tokenHash), TimedValue.of(record.getScene(), ttlSeconds));
+    }
+
+    @Override
+    public void ping() {
+        if (!available) {
+            throw new IllegalStateException("memory verify code store unavailable");
+        }
+    }
+
+    private void purge(String key) {
+        TimedValue current = values.get(key);
+        if (current != null && current.expired()) {
+            values.remove(key);
+        }
+    }
+
+    private static final class TimedValue {
+        private final String value;
+        private final Instant expiresAt;
+
+        private TimedValue(String value, Instant expiresAt) {
+            this.value = value;
+            this.expiresAt = expiresAt;
+        }
+
+        private static TimedValue of(String value, int ttlSeconds) {
+            return new TimedValue(value, Instant.now().plusSeconds(ttlSeconds));
+        }
+
+        private boolean expired() {
+            return Instant.now().isAfter(expiresAt);
+        }
+    }
+}
