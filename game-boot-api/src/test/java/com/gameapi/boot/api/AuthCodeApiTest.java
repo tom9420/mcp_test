@@ -14,6 +14,8 @@ import com.gameapi.boot.api.support.InMemoryVerifyCodeStore;
 import com.gameapi.common.constant.AuthHeaders;
 import com.gameapi.common.constant.ClientHeaders;
 import com.gameapi.common.enums.ApiCodes;
+import com.gameapi.common.util.UtcTimes;
+import com.gameapi.user.service.VerifyCodeWindows;
 import com.jayway.jsonpath.JsonPath;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,6 +51,12 @@ class AuthCodeApiTest {
     private static final int FAIL_LIMIT = 5;
 
     private static final int DEFAULT_COOLDOWN = 60;
+
+    private static final int WINDOW_GUARD_SECONDS = 3;
+
+    private static final long MILLIS_PER_SECOND = 1000L;
+
+    private static final long SHORT_COOLDOWN_WAIT_MS = 1100L;
 
     @Autowired
     private MockMvc mockMvc;
@@ -119,7 +127,7 @@ class AuthCodeApiTest {
                 .andReturn();
         String oldRequest = JsonPath.read(first.getResponse().getContentAsString(), "$.data.codeRequestId");
         String oldCode = sender.lastCode();
-        Thread.sleep(1100L);
+        waitPastShortCooldown();
         MvcResult second = sendPhone("PHONE_REGISTER", PHONE, DEVICE)
                 .andExpect(status().isOk())
                 .andReturn();
@@ -150,10 +158,11 @@ class AuthCodeApiTest {
 
     @Test
     void smsAndEmailCountersAreIndependent() throws Exception {
+        keepHourWindowOpen();
         publish("smsAccountHourly", "1", "sms-hourly-one");
         publish("smsCooldownSeconds", "1", "sms-cd-one");
         sendPhone("PHONE_REGISTER", PHONE, DEVICE).andExpect(status().isOk());
-        Thread.sleep(1100L);
+        waitPastShortCooldown();
         sendPhone("PHONE_REGISTER", PHONE, DEVICE)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(ApiCodes.CODE_RATE_LIMITED.name()));
@@ -162,10 +171,11 @@ class AuthCodeApiTest {
 
     @Test
     void emailScenesShareEmailCounter() throws Exception {
+        keepHourWindowOpen();
         publish("emailAccountHourly", "1", "email-hourly-one");
         publish("emailCooldownSeconds", "1", "email-cd-one");
         sendEmail("EMAIL_REGISTER", EMAIL, DEVICE).andExpect(status().isOk());
-        Thread.sleep(1100L);
+        waitPastShortCooldown();
         sendEmail("EMAIL_LOGIN", EMAIL, DEVICE)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(ApiCodes.CODE_RATE_LIMITED.name()));
@@ -173,10 +183,11 @@ class AuthCodeApiTest {
 
     @Test
     void deviceLimitUsesHeaderDeviceId() throws Exception {
+        keepHourWindowOpen();
         publish("smsDeviceHourly", "1", "device-hourly-one");
         publish("smsCooldownSeconds", "1", "sms-cd-device");
         sendPhone("PHONE_REGISTER", "2025550102", DEVICE).andExpect(status().isOk());
-        Thread.sleep(1100L);
+        waitPastShortCooldown();
         sendPhone("PHONE_REGISTER", "2025550103", DEVICE)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(ApiCodes.CODE_RATE_LIMITED.name()));
@@ -234,11 +245,12 @@ class AuthCodeApiTest {
 
     @Test
     void dailyLimitDoesNotRestoreAfterTenHours() throws Exception {
+        keepDayWindowOpen();
         publish("smsAccountDaily", "1", "sms-daily-one");
         publish("smsCooldownSeconds", "1", "sms-cd-daily");
         publish("smsDailyFullNoAutoIncrease", "false", "allow-flag-false");
         sendPhone("PHONE_REGISTER", PHONE, DEVICE).andExpect(status().isOk());
-        Thread.sleep(1100L);
+        waitPastShortCooldown();
         sendPhone("PHONE_REGISTER", PHONE, DEVICE)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(ApiCodes.CODE_RATE_LIMITED.name()));
@@ -274,6 +286,7 @@ class AuthCodeApiTest {
 
     @Test
     void concurrentIpLimitIsNotPierced() throws Exception {
+        keepHourWindowOpen();
         publish("smsIpHourly", "1", "sms-ip-one");
         publish("smsCooldownSeconds", "1", "sms-cd-ip");
         int successes = runConcurrent(6, new IndexedCall() {
@@ -290,6 +303,7 @@ class AuthCodeApiTest {
 
     @Test
     void concurrentDeviceLimitIsNotPierced() throws Exception {
+        keepHourWindowOpen();
         publish("smsDeviceHourly", "1", "sms-device-one");
         publish("smsCooldownSeconds", "1", "sms-cd-device-concurrent");
         int successes = runConcurrent(6, new IndexedCall() {
@@ -302,6 +316,24 @@ class AuthCodeApiTest {
             }
         });
         assertEquals(1, successes);
+    }
+
+    private void waitPastShortCooldown() throws InterruptedException {
+        Thread.sleep(SHORT_COOLDOWN_WAIT_MS);
+    }
+
+    private void keepHourWindowOpen() throws InterruptedException {
+        waitIfWindowEnding(VerifyCodeWindows.hourTtlSeconds(UtcTimes.now()));
+    }
+
+    private void keepDayWindowOpen() throws InterruptedException {
+        waitIfWindowEnding(VerifyCodeWindows.dayTtlSeconds(UtcTimes.now()));
+    }
+
+    private void waitIfWindowEnding(int remainingSeconds) throws InterruptedException {
+        if (remainingSeconds <= WINDOW_GUARD_SECONDS) {
+            Thread.sleep((remainingSeconds + 1L) * MILLIS_PER_SECOND);
+        }
     }
 
     private ResultActions sendPhone(String scene, String phone, String device) throws Exception {
