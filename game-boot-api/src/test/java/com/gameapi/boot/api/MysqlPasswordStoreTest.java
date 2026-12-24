@@ -93,6 +93,7 @@ class MysqlPasswordStoreTest {
         applySql(Path.of("..", "sql", "mysql", "V1__user.sql"));
         applySql(Path.of("..", "sql", "mysql", "V8__user_register_identity.sql"));
         applySql(Path.of("..", "sql", "mysql", "V9__user_login.sql"));
+        applySql(Path.of("..", "sql", "mysql", "V11__user_restriction.sql"));
         registry.add("game.user-db.jdbc-url", MysqlPasswordStoreTest::userJdbcUrl);
         registry.add("game.user-db.username", USER_MYSQL::getUsername);
         registry.add("game.user-db.password", USER_MYSQL::getPassword);

@@ -326,6 +326,7 @@ class MysqlProfileStoreTest {
         applyUserSql(Path.of("..", "sql", "mysql", "V1__user.sql"));
         applyUserSql(Path.of("..", "sql", "mysql", "V8__user_register_identity.sql"));
         applyUserSql(Path.of("..", "sql", "mysql", "V9__user_login.sql"));
+        applyUserSql(Path.of("..", "sql", "mysql", "V11__user_restriction.sql"));
         executeAsRoot(WALLET0_MYSQL, "CREATE DATABASE IF NOT EXISTS wallet_00");
         executeAsRoot(WALLET1_MYSQL, "CREATE DATABASE IF NOT EXISTS wallet_32");
         executeAsRoot(WALLET0_MYSQL, "GRANT ALL ON wallet_00.* TO 'game'@'%'");
@@ -409,6 +410,7 @@ class MysqlProfileStoreTest {
             statement.execute("DELETE FROM user_device");
             statement.execute("DELETE FROM user_credential");
             statement.execute("DELETE FROM user_profile");
+            statement.execute("DELETE FROM user_restriction");
             statement.execute("DELETE FROM user_account");
         }
     }

@@ -2,13 +2,17 @@ package com.gameapi.boot.api.support;
 
 import com.gameapi.admin.service.AdminOperatorStore;
 import com.gameapi.admin.service.AuthConfigStore;
+import com.gameapi.user.service.LoginStore;
 import com.gameapi.user.service.OauthAuthCodeStore;
 import com.gameapi.user.service.OauthIdentityVerifier;
 import com.gameapi.user.service.PasswordProofStore;
+import com.gameapi.user.service.UserAdminQueryStore;
 import com.gameapi.user.service.UserLoginAccountStore;
+import com.gameapi.user.service.UserRestrictionStore;
 import com.gameapi.user.service.VerifyCodeCountStore;
 import com.gameapi.user.service.VerifyCodeSender;
 import com.gameapi.user.service.VerifyCodeStore;
+import com.gameapi.wallet.service.WalletFreezeQueryStore;
 import com.gameapi.wallet.service.WalletFundsStore;
 import com.gameapi.wallet.service.WalletStore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -45,6 +49,33 @@ public class MemoryStoreTestConfiguration {
     @Conditional(MissingUserJdbcCondition.class)
     public InMemoryLoginStore memoryLoginStore(UserLoginAccountStore loginAccountStore) {
         return new InMemoryLoginStore(loginAccountStore);
+    }
+
+    /**
+     * 提供测试用限制存储。
+     *
+     * @param userStore 内存用户存储
+     * @return 内存限制存储
+     */
+    @Bean
+    @Conditional(MissingUserJdbcCondition.class)
+    public InMemoryUserRestrictionStore memoryUserRestrictionStore(InMemoryUserStore userStore) {
+        return new InMemoryUserRestrictionStore(userStore);
+    }
+
+    /**
+     * 提供测试用后台用户查询存储。
+     *
+     * @param userStore 内存用户存储
+     * @param loginStore 登录存储
+     * @param restrictionStore 限制存储
+     * @return 查询存储
+     */
+    @Bean
+    @Conditional(MissingUserJdbcCondition.class)
+    public UserAdminQueryStore memoryAdminUserQueryStore(
+            InMemoryUserStore userStore, LoginStore loginStore, UserRestrictionStore restrictionStore) {
+        return new InMemoryAdminUserQueryStore(userStore, loginStore, restrictionStore);
     }
 
     /**
@@ -196,5 +227,35 @@ public class MemoryStoreTestConfiguration {
     @ConditionalOnMissingBean(WalletFundsStore.class)
     public WalletFundsStore memoryWalletFundsStore(WalletStore walletStore) {
         return new InMemoryWalletFundsStore(walletStore);
+    }
+
+    /**
+     * 提供测试用冻结明细存储。
+     *
+     * @param walletFundsStore 资金存储
+     * @return 冻结查询存储
+     */
+    @Bean
+    @Conditional(MissingWalletJdbcCondition.class)
+    @ConditionalOnMissingBean(WalletFreezeQueryStore.class)
+    public WalletFreezeQueryStore memoryWalletFreezeQueryStore(WalletFundsStore walletFundsStore) {
+        return new InMemoryWalletFreezeQueryStore(walletFundsStore);
+    }
+
+    /** 仅在未配置钱包主库 JDBC 时启用内存冻结查询存储。 */
+    static final class MissingWalletJdbcCondition implements Condition {
+
+        /**
+         * 未配置钱包 JDBC URL 时返回 true。
+         *
+         * @param context 条件上下文
+         * @param metadata 注解元数据
+         * @return 应启用内存存储时返回 true
+         */
+        @Override
+        public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
+            String jdbcUrl = context.getEnvironment().getProperty("game.wallet.primary0.jdbc-url");
+            return jdbcUrl == null || jdbcUrl.isBlank();
+        }
     }
 }

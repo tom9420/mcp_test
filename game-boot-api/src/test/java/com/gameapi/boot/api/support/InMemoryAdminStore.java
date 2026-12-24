@@ -42,6 +42,7 @@ public final class InMemoryAdminStore implements AdminOperatorStore, AdminRoleSt
             if (roleCode == AdminRoleCode.OPERATIONS) {
                 permissions.add(AdminPermissionCode.AUTH_CONFIG_SAVE.code());
             }
+            addUserPermissions(roleCode, permissions);
             roles.put(
                     roleCode.name(),
                     AdminRoleRecord.builder()
@@ -149,7 +150,8 @@ public final class InMemoryAdminStore implements AdminOperatorStore, AdminRoleSt
     }
 
     @Override
-    public void insertAudit(AdminAuditRecord record) {
+    public long insertAudit(AdminAuditRecord record) {
+        long auditId = ids.incrementAndGet();
         audits.computeIfAbsent(record.getOperatorId(), key -> new ArrayList<>())
                 .add(record.getAction()
                         + "|"
@@ -158,6 +160,7 @@ public final class InMemoryAdminStore implements AdminOperatorStore, AdminRoleSt
                         + record.getBeforeValue()
                         + "|"
                         + record.getAfterValue());
+        return auditId;
     }
 
     @Override
@@ -212,6 +215,24 @@ public final class InMemoryAdminStore implements AdminOperatorStore, AdminRoleSt
             return "";
         }
         return rows.get(rows.size() - 1);
+    }
+
+    private static void addUserPermissions(AdminRoleCode roleCode, List<String> permissions) {
+        if (roleCode == AdminRoleCode.CHANNEL_OPERATIONS) {
+            return;
+        }
+        permissions.add(AdminPermissionCode.USER_VIEW.code());
+        if (roleCode == AdminRoleCode.SUPER_ADMIN
+                || roleCode == AdminRoleCode.CUSTOMER_SERVICE
+                || roleCode == AdminRoleCode.RISK) {
+            permissions.add(AdminPermissionCode.USER_RESTRICT.code());
+        }
+        if (roleCode == AdminRoleCode.SUPER_ADMIN
+                || roleCode == AdminRoleCode.FINANCE
+                || roleCode == AdminRoleCode.RISK
+                || roleCode == AdminRoleCode.READONLY_AUDIT) {
+            permissions.add(AdminPermissionCode.INTERNAL_FREEZE_VIEW.code());
+        }
     }
 
     private static AdminOperatorRecord copy(

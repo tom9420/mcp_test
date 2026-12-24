@@ -23,7 +23,21 @@ final class AdminCatalogSeed {
 
     private static final long AUTH_CONFIG_SAVE_PERMISSION_ID = ROLE_SAVE_PERMISSION_ID + 1L;
 
+    private static final long USER_VIEW_PERMISSION_ID = AUTH_CONFIG_SAVE_PERMISSION_ID + 1L;
+
+    private static final long USER_RESTRICT_PERMISSION_ID = USER_VIEW_PERMISSION_ID + 1L;
+
+    private static final long INTERNAL_FREEZE_PERMISSION_ID = USER_RESTRICT_PERMISSION_ID + 1L;
+
     private static final long OPERATIONS_ROLE_ID = 1L + 1L;
+
+    private static final long CUSTOMER_SERVICE_ROLE_ID = OPERATIONS_ROLE_ID + 1L;
+
+    private static final long FINANCE_ROLE_ID = CUSTOMER_SERVICE_ROLE_ID + 1L;
+
+    private static final long RISK_ROLE_ID = FINANCE_ROLE_ID + 1L;
+
+    private static final long READONLY_AUDIT_ROLE_ID = RISK_ROLE_ID + 1L + 1L;
 
     private final AdminRoleMapper roleMapper;
     private final AdminPermissionMapper permissionMapper;
@@ -47,13 +61,45 @@ final class AdminCatalogSeed {
         ensurePermission(SESSION_PERMISSION_ID, AdminPermissionCode.ADMIN_SESSION.code(), now);
         ensurePermission(ROLE_SAVE_PERMISSION_ID, AdminPermissionCode.PERMISSION_ROLE_SAVE.code(), now);
         ensurePermission(AUTH_CONFIG_SAVE_PERMISSION_ID, AdminPermissionCode.AUTH_CONFIG_SAVE.code(), now);
+        ensurePermission(USER_VIEW_PERMISSION_ID, AdminPermissionCode.USER_VIEW.code(), now);
+        ensurePermission(USER_RESTRICT_PERMISSION_ID, AdminPermissionCode.USER_RESTRICT.code(), now);
+        ensurePermission(INTERNAL_FREEZE_PERMISSION_ID, AdminPermissionCode.INTERNAL_FREEZE_VIEW.code(), now);
         ensureRolePermission(SUPER_ADMIN_ROLE_ID, SESSION_PERMISSION_ID);
         ensureRolePermission(SUPER_ADMIN_ROLE_ID, ROLE_SAVE_PERMISSION_ID);
         ensureRolePermission(SUPER_ADMIN_ROLE_ID, AUTH_CONFIG_SAVE_PERMISSION_ID);
         ensureRolePermission(OPERATIONS_ROLE_ID, AUTH_CONFIG_SAVE_PERMISSION_ID);
+        grantUserPermissions();
         for (long id = ROLE_SAVE_PERMISSION_ID; id <= AdminRoleCode.values().length; id++) {
             ensureRolePermission(id, SESSION_PERMISSION_ID);
         }
+    }
+
+    private void grantUserPermissions() {
+        grantView(SUPER_ADMIN_ROLE_ID);
+        grantRestrict(SUPER_ADMIN_ROLE_ID);
+        grantFreeze(SUPER_ADMIN_ROLE_ID);
+        grantView(OPERATIONS_ROLE_ID);
+        grantView(CUSTOMER_SERVICE_ROLE_ID);
+        grantRestrict(CUSTOMER_SERVICE_ROLE_ID);
+        grantView(FINANCE_ROLE_ID);
+        grantFreeze(FINANCE_ROLE_ID);
+        grantView(RISK_ROLE_ID);
+        grantRestrict(RISK_ROLE_ID);
+        grantFreeze(RISK_ROLE_ID);
+        grantView(READONLY_AUDIT_ROLE_ID);
+        grantFreeze(READONLY_AUDIT_ROLE_ID);
+    }
+
+    private void grantView(long roleId) {
+        ensureRolePermission(roleId, USER_VIEW_PERMISSION_ID);
+    }
+
+    private void grantRestrict(long roleId) {
+        ensureRolePermission(roleId, USER_RESTRICT_PERMISSION_ID);
+    }
+
+    private void grantFreeze(long roleId) {
+        ensureRolePermission(roleId, INTERNAL_FREEZE_PERMISSION_ID);
     }
 
     private void insertRoleIfMissing(long roleId, AdminRoleCode roleCode, LocalDateTime now) {

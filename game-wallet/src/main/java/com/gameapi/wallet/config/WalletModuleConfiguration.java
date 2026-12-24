@@ -1,12 +1,16 @@
 package com.gameapi.wallet.config;
 
 import com.gameapi.shard.config.WalletDataSourceProperties;
+import com.gameapi.wallet.freeze.mapper.WalletFreezeQueryMapper;
 import com.gameapi.wallet.mapper.WalletAccountMapper;
 import com.gameapi.wallet.mapper.WalletPreferenceMapper;
 import com.gameapi.wallet.mapper.WalletSummaryMapper;
 import com.gameapi.wallet.service.KycHardCheck;
+import com.gameapi.wallet.service.PlusWalletFreezeQueryStore;
 import com.gameapi.wallet.service.PlusWalletFundsStore;
 import com.gameapi.wallet.service.PlusWalletStore;
+import com.gameapi.wallet.service.WalletFreezeQueryService;
+import com.gameapi.wallet.service.WalletFreezeQueryStore;
 import com.gameapi.wallet.service.WalletFundsService;
 import com.gameapi.wallet.service.WalletFundsStore;
 import com.gameapi.wallet.service.WalletIdGenerator;
@@ -118,6 +122,32 @@ public class WalletModuleConfiguration {
     @ConditionalOnBean(WalletFundsStore.class)
     public WalletFundsService walletFundsService(WalletFundsStore walletFundsStore) {
         return new WalletFundsService(walletFundsStore);
+    }
+
+    /**
+     * 在钱包主库存在时创建冻结明细存储。
+     *
+     * @param freezeQueryMapper 冻结查询 Mapper
+     * @return 冻结查询存储
+     */
+    @Bean
+    @ConditionalOnProperty(prefix = WalletDataSourceProperties.PRIMARY0_PREFIX, name = "jdbc-url")
+    public WalletFreezeQueryStore walletFreezeQueryStore(WalletFreezeQueryMapper freezeQueryMapper) {
+        return new PlusWalletFreezeQueryStore(freezeQueryMapper);
+    }
+
+    /**
+     * 提供内部冻结只读查询。
+     *
+     * @param walletStore 钱包存储
+     * @param freezeQueryStore 冻结明细存储
+     * @return 冻结查询服务
+     */
+    @Bean
+    @ConditionalOnBean({WalletStore.class, WalletFreezeQueryStore.class})
+    public WalletFreezeQueryService walletFreezeQueryService(
+            WalletStore walletStore, WalletFreezeQueryStore freezeQueryStore) {
+        return new WalletFreezeQueryService(walletStore, freezeQueryStore);
     }
 
     private static long parseWorkerId(String workerId) {

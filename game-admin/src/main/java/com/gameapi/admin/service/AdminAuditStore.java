@@ -9,6 +9,7 @@ public interface AdminAuditStore {
      * 写入审计。
      *
      * @param record 审计记录
+     * @return 审计 ID
      */
-    void insertAudit(AdminAuditRecord record);
+    long insertAudit(AdminAuditRecord record);
 }

@@ -16,6 +16,7 @@ public class UserAccountService {
     private final UserStore userStore;
     private final PasswordHasher passwordHasher;
     private final AccessTokenService accessTokenService;
+    private final UserLoginRestrictionGuard loginRestrictionGuard;
 
     /**
      * 内部创建用户。
@@ -53,6 +54,7 @@ public class UserAccountService {
                 .findById(userId)
                 .orElseThrow(() -> new ApiException(
                         ApiCodes.NOT_FOUND, ApiMessages.USER_NOT_FOUND.text(), HttpURLConnection.HTTP_NOT_FOUND));
+        loginRestrictionGuard.requireLoginAllowed(userId);
         String token =
                 ttlSeconds == null ? accessTokenService.issue(userId) : accessTokenService.issue(userId, ttlSeconds);
         return IssuedTokenDTO.builder().userId(userId).token(token).build();
@@ -70,6 +72,7 @@ public class UserAccountService {
                 .findById(userId)
                 .orElseThrow(() -> new ApiException(
                         ApiCodes.UNAUTHORIZED, ApiMessages.USER_NOT_FOUND.text(), HttpURLConnection.HTTP_UNAUTHORIZED));
+        loginRestrictionGuard.requireLoginAllowed(userId);
         return userId;
     }
 }

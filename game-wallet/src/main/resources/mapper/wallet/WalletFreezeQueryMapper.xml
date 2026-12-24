@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gameapi.wallet.freeze.mapper.WalletFreezeQueryMapper">
+  <select id="listHoldRelease" resultType="com.gameapi.wallet.model.dto.WalletFreezeRowDTO">
+    SELECT id, biz_type AS bizType, biz_id AS bizId, result_code AS resultCode,
+           amount, direction, reason, created_at AS createdAt
+    FROM wallet_idempotent
+    WHERE user_id = #{userId}
+      AND direction IN (3, 4)
+      AND status = 2
+      AND created_at &gt;= #{startAt}
+      AND created_at &lt; #{endAt}
+    ORDER BY created_at DESC, id DESC
+  </select>
+</mapper>
