@@ -4,6 +4,7 @@ import com.gameapi.admin.service.AdminOperatorStore;
 import com.gameapi.admin.service.AuthConfigStore;
 import com.gameapi.user.service.OauthAuthCodeStore;
 import com.gameapi.user.service.OauthIdentityVerifier;
+import com.gameapi.user.service.PasswordProofStore;
 import com.gameapi.user.service.UserLoginAccountStore;
 import com.gameapi.user.service.VerifyCodeCountStore;
 import com.gameapi.user.service.VerifyCodeSender;
@@ -136,6 +137,19 @@ public class MemoryStoreTestConfiguration {
     @ConditionalOnBean(InMemoryVerifyCodeStore.class)
     @ConditionalOnMissingBean(VerifyCodeCountStore.class)
     public VerifyCodeCountStore memoryVerifyCodeCountStore(InMemoryVerifyCodeStore store) {
+        return store;
+    }
+
+    /**
+     * 提供测试用设密证明材料。与验证码存储共用同一内存实例。
+     *
+     * @param store 内存验证码存储
+     * @return 证明材料存储
+     */
+    @Bean
+    @ConditionalOnBean(InMemoryVerifyCodeStore.class)
+    @ConditionalOnMissingBean(PasswordProofStore.class)
+    public PasswordProofStore memoryPasswordProofStore(InMemoryVerifyCodeStore store) {
         return store;
     }
 

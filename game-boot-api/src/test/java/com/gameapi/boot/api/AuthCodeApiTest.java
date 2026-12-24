@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.gameapi.admin.service.AuthConfigService;
 import com.gameapi.boot.api.support.ControllableVerifyCodeSender;
 import com.gameapi.boot.api.support.InMemoryAuthConfigStore;
+import com.gameapi.boot.api.support.InMemoryLoginStore;
+import com.gameapi.boot.api.support.InMemoryUserStore;
 import com.gameapi.boot.api.support.InMemoryVerifyCodeStore;
 import com.gameapi.common.constant.AuthHeaders;
 import com.gameapi.common.constant.ClientHeaders;
@@ -73,12 +75,20 @@ class AuthCodeApiTest {
     @Autowired
     private AuthConfigService authConfigService;
 
+    @Autowired
+    private InMemoryUserStore userStore;
+
+    @Autowired
+    private InMemoryLoginStore loginStore;
+
     @BeforeEach
     void resetState() {
         sender.reset();
         codeStore.reset();
         authConfigStore.reset();
         authConfigService.invalidatePublishedCache();
+        userStore.reset();
+        loginStore.reset();
     }
 
     @Test
@@ -199,10 +209,14 @@ class AuthCodeApiTest {
         sendEmail("EMAIL_PASSWORD_SET", EMAIL, DEVICE)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(ApiCodes.UNAUTHORIZED.name()));
-        String token = issueUserToken();
+        String token = registerEmailAndToken();
         mockMvc.perform(emailSend("EMAIL_PASSWORD_SET", EMAIL, DEVICE)
                         .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token))
                 .andExpect(status().isOk());
+        mockMvc.perform(emailSend("EMAIL_PASSWORD_SET", "other@example.com", DEVICE)
+                        .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_EMAIL_MISMATCH.name()));
     }
 
     @Test
@@ -392,21 +406,34 @@ class AuthCodeApiTest {
         return JsonPath.read(result.getResponse().getContentAsString(), "$.data.token");
     }
 
-    private String issueUserToken() throws Exception {
-        MvcResult created = mockMvc.perform(post("/internal/users")
-                        .header(AuthHeaders.INTERNAL_TOKEN, "test-internal-token")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"loginName\":\"code-user\",\"password\":\"Secret123\"}"))
+    private String registerEmailAndToken() throws Exception {
+        MvcResult sent = mockMvc.perform(emailSend("EMAIL_REGISTER", EMAIL, DEVICE))
                 .andExpect(status().isOk())
                 .andReturn();
-        Number userId = JsonPath.read(created.getResponse().getContentAsString(), "$.data.userId");
-        MvcResult issued = mockMvc.perform(post("/internal/auth/token")
-                        .header(AuthHeaders.INTERNAL_TOKEN, "test-internal-token")
+        String requestId = JsonPath.read(sent.getResponse().getContentAsString(), "$.data.codeRequestId");
+        MvcResult verified = mockMvc.perform(client(post("/api/auth/code/verify"), DEVICE)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"userId\":" + userId.longValue() + ",\"ttlSeconds\":60}"))
+                        .content("{\"scene\":\"EMAIL_REGISTER\",\"target\":\""
+                                + EMAIL
+                                + "\",\"code\":\""
+                                + sender.lastCode()
+                                + "\",\"codeRequestId\":\""
+                                + requestId
+                                + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
-        return JsonPath.read(issued.getResponse().getContentAsString(), "$.data.token");
+        String verifyToken = JsonPath.read(verified.getResponse().getContentAsString(), "$.data.verifyToken");
+        MvcResult created = mockMvc.perform(client(post("/api/auth/register/email"), DEVICE)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\""
+                                + EMAIL
+                                + "\",\"verifyToken\":\""
+                                + verifyToken
+                                + "\",\"agreementAccepted\":true,\"agreementVersion\":\"1.0.0\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        codeStore.reset();
+        return JsonPath.read(created.getResponse().getContentAsString(), "$.data.token");
     }
 
     private static MockHttpServletRequestBuilder client(MockHttpServletRequestBuilder builder, String device) {

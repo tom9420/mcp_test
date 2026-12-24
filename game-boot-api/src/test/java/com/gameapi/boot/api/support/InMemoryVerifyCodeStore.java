@@ -3,7 +3,9 @@ package com.gameapi.boot.api.support;
 import com.gameapi.user.enums.VerifyCodeChannel;
 import com.gameapi.user.model.dto.VerifyCodeRecordDTO;
 import com.gameapi.user.model.dto.VerifyTokenRecordDTO;
+import com.gameapi.user.service.PasswordProofStore;
 import com.gameapi.user.service.VerifyCodeCountStore;
+import com.gameapi.user.service.VerifyCodeCurrentStore;
 import com.gameapi.user.service.VerifyCodeKeys;
 import com.gameapi.user.service.VerifyCodeStore;
 import java.time.Instant;
@@ -11,7 +13,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** 测试用内存验证码存储。条目带过期时刻，仅用于无 Redis 的接口测试。 */
-public final class InMemoryVerifyCodeStore implements VerifyCodeStore, VerifyCodeCountStore {
+public final class InMemoryVerifyCodeStore
+        implements VerifyCodeStore, VerifyCodeCountStore, VerifyCodeCurrentStore, PasswordProofStore {
 
     private final Map<String, TimedValue> values = new ConcurrentHashMap<>();
 
@@ -35,6 +38,11 @@ public final class InMemoryVerifyCodeStore implements VerifyCodeStore, VerifyCod
         requestIndex.clear();
         tokens.clear();
         available = true;
+    }
+
+    /** 仅清除发码冷却，保留验证码与 verifyToken。 */
+    public void clearCooldown() {
+        values.keySet().removeIf(key -> key.contains(":cd:"));
     }
 
     @Override
@@ -104,6 +112,18 @@ public final class InMemoryVerifyCodeStore implements VerifyCodeStore, VerifyCod
             return null;
         }
         return record;
+    }
+
+    @Override
+    public VerifyCodeRecordDTO findCurrent(VerifyCodeChannel channel, String targetKey) {
+        ping();
+        String currentKey = VerifyCodeKeys.current(channel, targetKey);
+        purge(currentKey);
+        if (!values.containsKey(currentKey)) {
+            records.remove(currentKey);
+            return null;
+        }
+        return records.get(currentKey);
     }
 
     @Override
