@@ -72,6 +72,9 @@ public final class OauthEnvKeys {
     /** 换票表单客户端 ID 字段。 */
     public static final String CLIENT_ID_FORM = "&client_id=";
 
+    /** TikTok 换票表单客户端 Key 字段。 */
+    public static final String CLIENT_KEY_FORM = "&client_key=";
+
     /** 换票表单客户端密钥字段。 */
     public static final String CLIENT_SECRET_FORM = "&client_secret=";
 

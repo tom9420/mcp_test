@@ -1,10 +1,33 @@
 package com.gameapi.user.oauth;
 
-/** 读取第三方 JSON 中的字符串、布尔与数字字段。 */
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** 用 Jackson 读取第三方 JSON 中的字符串、布尔与数字字段。 */
 public final class OauthJsonSupport {
+
+    private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private OauthJsonSupport() {
         // 禁止实例化。
+    }
+
+    /**
+     * 解析 JSON 文本。非法 JSON 返回 null。
+     *
+     * @param json JSON 文本
+     * @return 根节点
+     */
+    public static JsonNode tree(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return MAPPER.readTree(json);
+        } catch (JacksonException ex) {
+            return null;
+        }
     }
 
     /**
@@ -15,7 +38,11 @@ public final class OauthJsonSupport {
      * @return 字段值
      */
     public static String text(String json, String field) {
-        return OauthHttpSupport.jsonString(json, field);
+        JsonNode node = find(json, field);
+        if (node == null || !node.isString()) {
+            return null;
+        }
+        return node.asString();
     }
 
     /**
@@ -26,7 +53,14 @@ public final class OauthJsonSupport {
      * @return 字段为 true 时返回 true
      */
     public static boolean flag(String json, String field) {
-        return "true".equals(rawValue(json, field)) || "true".equals(text(json, field));
+        JsonNode node = find(json, field);
+        if (node == null) {
+            return false;
+        }
+        if (node.isBoolean()) {
+            return node.booleanValue();
+        }
+        return node.isString() && "true".equals(node.asString());
     }
 
     /**
@@ -37,12 +71,18 @@ public final class OauthJsonSupport {
      * @return 整数值
      */
     public static Long number(String json, String field) {
-        String raw = scalar(json, field);
-        if (raw == null) {
+        JsonNode node = find(json, field);
+        if (node == null) {
+            return null;
+        }
+        if (node.isIntegralNumber()) {
+            return node.longValue();
+        }
+        if (!node.isString()) {
             return null;
         }
         try {
-            return Long.parseLong(raw);
+            return Long.parseLong(node.asString());
         } catch (NumberFormatException ex) {
             return null;
         }
@@ -56,49 +96,56 @@ public final class OauthJsonSupport {
      * @return 标识文本
      */
     public static String scalar(String json, String field) {
-        String quoted = text(json, field);
-        if (quoted != null) {
-            return quoted;
-        }
-        return rawValue(json, field);
-    }
-
-    private static String rawValue(String json, String field) {
-        int start = valueStart(json, field);
-        if (start < 0) {
+        JsonNode node = find(json, field);
+        if (node == null || node.isNull() || node.isMissingNode()) {
             return null;
         }
-        int end = start;
-        while (end < json.length() && isRawChar(json.charAt(end))) {
-            end++;
+        if (node.isString() || node.isNumber() || node.isBoolean()) {
+            return node.asString();
         }
-        if (end == start) {
+        return null;
+    }
+
+    private static JsonNode find(String json, String field) {
+        if (field == null || field.isBlank()) {
             return null;
         }
-        return json.substring(start, end);
+        return findField(tree(json), field);
     }
 
-    private static int valueStart(String json, String field) {
-        if (json == null || field == null) {
-            return -1;
+    private static JsonNode findField(JsonNode node, String field) {
+        if (!searchable(node)) {
+            return null;
         }
-        String key = "\"" + field + "\"";
-        int keyAt = json.indexOf(key);
-        if (keyAt < 0) {
-            return -1;
+        JsonNode direct = directField(node, field);
+        if (direct != null) {
+            return direct;
         }
-        int colon = json.indexOf(':', keyAt + key.length());
-        if (colon < 0) {
-            return -1;
+        for (JsonNode child : node) {
+            JsonNode found = findField(child, field);
+            if (found != null) {
+                return found;
+            }
         }
-        int start = colon + 1;
-        while (start < json.length() && Character.isWhitespace(json.charAt(start))) {
-            start++;
-        }
-        return start;
+        return null;
     }
 
-    private static boolean isRawChar(char value) {
-        return Character.isLetterOrDigit(value) || value == '-' || value == '+';
+    private static JsonNode directField(JsonNode node, String field) {
+        if (!node.isObject()) {
+            return null;
+        }
+        JsonNode direct = node.get(field);
+        if (usable(direct)) {
+            return direct;
+        }
+        return null;
+    }
+
+    private static boolean searchable(JsonNode node) {
+        return node != null && !node.isNull() && !node.isMissingNode();
+    }
+
+    private static boolean usable(JsonNode node) {
+        return node != null && !node.isNull() && !node.isMissingNode();
     }
 }

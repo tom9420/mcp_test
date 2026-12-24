@@ -5,6 +5,7 @@ import com.gameapi.common.constant.RequestPaths;
 import com.gameapi.common.enums.ApiCodes;
 import com.gameapi.common.enums.ApiMessages;
 import com.gameapi.common.model.dto.ApiResponse;
+import com.gameapi.user.constant.LoginLimits;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -64,6 +65,11 @@ public class ClientHeaderFilter extends OncePerRequestFilter {
                     HttpStatus.BAD_REQUEST,
                     ApiCodes.MISSING_CLIENT_HEADER,
                     ApiMessages.MISSING_CLIENT_HEADER.text());
+            return;
+        }
+        if (LoginLimits.tooLong(deviceId, LoginLimits.DEVICE_ID_MAX_LENGTH)
+                || LoginLimits.tooLong(platform, LoginLimits.PLATFORM_MAX_LENGTH)) {
+            writeError(response, HttpStatus.BAD_REQUEST, ApiCodes.BAD_REQUEST, ApiMessages.BAD_REQUEST.text());
             return;
         }
         if (!ClientHeaders.isAllowedPlatform(platform)) {

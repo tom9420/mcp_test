@@ -22,4 +22,7 @@ public class OauthExchangeSpecDTO {
 
     /** 换票响应中的令牌字段。 */
     private final String tokenField;
+
+    /** 换票表单中的客户端标识字段，含前导 {@code &} 与 {@code =}。 */
+    private final String clientForm;
 }

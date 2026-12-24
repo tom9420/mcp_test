@@ -311,7 +311,8 @@
 - 请求：`provider`，以及 `authCode` 或 `token` 至少一项。平台只读 Header。走 `authCode` 时必须同时提交一次性 `state` 与 PKCE `codeVerifier`；服务端把二者哈希后写入 Redis 键 `game:auth:oauth:`，TTL 600 秒，重复提交拒绝。
 - 只按 `provider + 平台用户 ID` 匹配；没有绑定则创建新账号。第三方邮箱即使已被占用也不合并。仅当 `email_verified=true` 时才采信第三方邮箱，且该邮箱不参与账号匹配。
 - `APPLE` 仅 `ios` 且开关打开时可用。Apple `id_token` 必须按 JWKS 做 RS256 验签，并校验 `exp`/`nbf`/`iss`/`aud`；授权码换票使用环境变量中的私钥签发短期 ES256 `client_secret`。
-- Google 直传令牌走 `tokeninfo` 并核对本应用 `aud`、`iss` 与 `exp`。Facebook 直传令牌先走 `debug_token` 核验 `is_valid` 与 `app_id`。X 与 TikTok 没有对等的应用归属自省，只接受服务端授权码换票。
+- Google 直传令牌走 `tokeninfo` 并核对本应用 `aud`、`iss` 与 `exp`。Facebook 直传令牌先走 `debug_token` 核验 `is_valid` 与 `app_id`。X 与 TikTok 没有对等的应用归属自省，只接受服务端授权码换票。TikTok v2 换票表单使用 `client_key`，其余平台仍使用 `client_id`。登录匹配仍只按 `provider + 平台用户 ID`。
+- 第三方响应、Apple identity token 的 header/payload 与 JWKS 使用 Jackson 解析。验签、算法白名单、`state`/PKCE 与 token 归属校验保持原规则。
 - 成功 `data`：`token`、`bindPhoneStatus`、`userInfo`。
 - 凭据只来自环境变量。未配置时该平台失败关闭。测试使用可控替身。
 
@@ -337,11 +338,11 @@
 
 | Header | 规则 |
 |---|---|
-| `X-Client-Platform` | 必填；只接受 `h5` / `android` / `ios`（比较前 trim 并转小写） |
+| `X-Client-Platform` | 必填；只接受 `h5` / `android` / `ios`（比较前 trim 并转小写）；长度不超过 32，与 `user_device.platform` 列宽一致 |
 | `X-App-Version` | 必填 |
-| `X-Device-Id` | 必填 |
+| `X-Device-Id` | 必填；长度不超过 128，与 `user_device.device_id` 列宽一致 |
 
-缺 Header 返回 400，`MISSING_CLIENT_HEADER`。平台非法返回 400，`INVALID_PLATFORM`。
+缺 Header 返回 400，`MISSING_CLIENT_HEADER`。`X-Device-Id` 或 `X-Client-Platform` 超长时，在任何登录副作用之前返回 400，`BAD_REQUEST`。平台非法返回 400，`INVALID_PLATFORM`。
 
 `/api/internal/**` 不走 C 端 Header 过滤器，改走内部 Token。
 

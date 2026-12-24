@@ -32,7 +32,7 @@ final class OauthTokenExchange {
         String secret = OauthHttpSupport.requireEnv(spec.getSecretKey());
         String form = OauthEnvKeys.AUTH_CODE_FORM_PREFIX
                 + OauthHttpSupport.encode(command.getAuthCode())
-                + OauthEnvKeys.CLIENT_ID_FORM
+                + clientForm(spec)
                 + OauthHttpSupport.encode(spec.getClientId())
                 + OauthEnvKeys.CLIENT_SECRET_FORM
                 + OauthHttpSupport.encode(secret)
@@ -65,6 +65,14 @@ final class OauthTokenExchange {
                 .secretKey(secretKey)
                 .redirectKey(redirectKey)
                 .tokenField(field)
+                .clientForm(OauthEnvKeys.CLIENT_ID_FORM)
                 .build();
+    }
+
+    static String clientForm(OauthExchangeSpecDTO spec) {
+        if (spec.getClientForm() == null || spec.getClientForm().isBlank()) {
+            return OauthEnvKeys.CLIENT_ID_FORM;
+        }
+        return spec.getClientForm();
     }
 }

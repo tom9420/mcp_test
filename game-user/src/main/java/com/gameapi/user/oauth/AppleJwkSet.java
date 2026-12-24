@@ -7,6 +7,7 @@ import java.security.KeyFactory;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.RSAPublicKeySpec;
 import java.util.Base64;
+import tools.jackson.databind.JsonNode;
 
 /** Apple JWKS 的有界公钥缓存。 */
 final class AppleJwkSet {
@@ -14,6 +15,14 @@ final class AppleJwkSet {
     static final int MAX_KEYS = 8;
 
     private static final int POSITIVE_SIGN = 1;
+
+    private static final String KEYS_FIELD = "keys";
+
+    private static final String KID_FIELD = "kid";
+
+    private static final String MODULUS_FIELD = "n";
+
+    private static final String EXPONENT_FIELD = "e";
 
     private final String[] kids = new String[MAX_KEYS];
     private final RSAPublicKey[] keys = new RSAPublicKey[MAX_KEYS];
@@ -26,15 +35,13 @@ final class AppleJwkSet {
      */
     synchronized void replace(String jwksJson) {
         size = 0;
-        requireJwks(jwksJson);
-        int from = 0;
-        while (size < MAX_KEYS) {
-            int kidAt = jwksJson.indexOf("\"kid\"", from);
-            if (kidAt < 0) {
+        JsonNode root = OauthJsonSupport.tree(jwksJson);
+        JsonNode keyNodes = keysNode(root);
+        for (JsonNode keyNode : keyNodes) {
+            if (size >= MAX_KEYS) {
                 break;
             }
-            putKey(jwksJson.substring(kidAt));
-            from = kidAt + 1;
+            putKey(keyNode);
         }
         if (size == 0) {
             throw OauthLoginFaults.oauthInvalid();
@@ -59,10 +66,13 @@ final class AppleJwkSet {
         return null;
     }
 
-    private void putKey(String fragment) {
-        String kid = OauthJsonSupport.text(fragment, "kid");
-        String modulus = OauthJsonSupport.text(fragment, "n");
-        String exponent = OauthJsonSupport.text(fragment, "e");
+    private void putKey(JsonNode keyNode) {
+        if (keyNode == null || !keyNode.isObject()) {
+            return;
+        }
+        String kid = text(keyNode, KID_FIELD);
+        String modulus = text(keyNode, MODULUS_FIELD);
+        String exponent = text(keyNode, EXPONENT_FIELD);
         if (kid == null || modulus == null || exponent == null) {
             return;
         }
@@ -71,10 +81,23 @@ final class AppleJwkSet {
         size++;
     }
 
-    private static void requireJwks(String jwksJson) {
-        if (jwksJson == null || jwksJson.isBlank()) {
+    private static JsonNode keysNode(JsonNode root) {
+        if (root == null || !root.isObject()) {
             throw OauthLoginFaults.oauthInvalid();
         }
+        JsonNode keyNodes = root.get(KEYS_FIELD);
+        if (keyNodes == null || !keyNodes.isArray()) {
+            throw OauthLoginFaults.oauthInvalid();
+        }
+        return keyNodes;
+    }
+
+    private static String text(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        if (value == null || !value.isString()) {
+            return null;
+        }
+        return value.asString();
     }
 
     private static RSAPublicKey rsaKey(String modulus, String exponent) {

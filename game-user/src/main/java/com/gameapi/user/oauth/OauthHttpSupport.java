@@ -92,27 +92,7 @@ public final class OauthHttpSupport {
      * @return 字段值
      */
     public static String jsonString(String json, String field) {
-        if (json == null || field == null) {
-            return null;
-        }
-        String key = "\"" + field + "\"";
-        int keyAt = json.indexOf(key);
-        if (keyAt < 0) {
-            return null;
-        }
-        int colon = json.indexOf(':', keyAt + key.length());
-        if (colon < 0) {
-            return null;
-        }
-        int quote = json.indexOf('"', colon + 1);
-        if (quote < 0) {
-            return null;
-        }
-        int end = json.indexOf('"', quote + 1);
-        if (end < 0) {
-            return null;
-        }
-        return json.substring(quote + 1, end);
+        return OauthJsonSupport.text(json, field);
     }
 
     /**

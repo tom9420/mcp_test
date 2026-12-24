@@ -19,6 +19,7 @@ import com.gameapi.boot.api.support.InMemoryVerifyCodeStore;
 import com.gameapi.common.constant.AuthHeaders;
 import com.gameapi.common.constant.ClientHeaders;
 import com.gameapi.common.enums.ApiCodes;
+import com.gameapi.user.constant.LoginLimits;
 import com.gameapi.user.service.PasswordHasher;
 import com.gameapi.user.service.UserLoginAccountStore;
 import com.gameapi.user.service.UserStore;
@@ -130,6 +131,28 @@ class AuthLoginApiTest {
                         .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token))
                 .andExpect(status().isOk());
         assertTrue(loginStore.hasDevice(userId.longValue(), DEVICE));
+    }
+
+    @Test
+    void overlongDeviceIdRejectsLoginBeforeConsumingToken() throws Exception {
+        registerPhone(PHONE);
+        String verifyToken = issueToken("PHONE_LOGIN", PHONE, COUNTRY);
+        String deviceId = "d".repeat(LoginLimits.DEVICE_ID_MAX_LENGTH + 1);
+        mockMvc.perform(post("/api/auth/login/phone")
+                        .header(ClientHeaders.PLATFORM, "h5")
+                        .header(ClientHeaders.APP_VERSION, "1.0.0")
+                        .header(ClientHeaders.DEVICE_ID, deviceId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\""
+                                + PHONE
+                                + "\",\"countryCode\":\""
+                                + COUNTRY
+                                + "\",\"verifyToken\":\""
+                                + verifyToken
+                                + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.BAD_REQUEST.name()));
+        mockMvc.perform(phoneLogin(PHONE, verifyToken)).andExpect(status().isOk());
     }
 
     @Test

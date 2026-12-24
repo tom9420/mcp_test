@@ -50,11 +50,17 @@ final class OauthExchangeSpecs {
     static OauthExchangeSpecDTO tiktok() {
         String clientKey = OauthHttpSupport.requireEnv(OauthEnvKeys.TIKTOK_CLIENT_KEY);
         OauthHttpSupport.requireEnv(OauthEnvKeys.TIKTOK_CLIENT_SECRET);
-        return OauthTokenExchange.spec(
-                TIKTOK_TOKEN,
-                clientKey,
-                OauthEnvKeys.TIKTOK_CLIENT_SECRET,
-                OauthEnvKeys.TIKTOK_REDIRECT_URI,
-                OauthEnvKeys.ACCESS_TOKEN_FIELD);
+        return tiktokSpec(clientKey);
+    }
+
+    static OauthExchangeSpecDTO tiktokSpec(String clientKey) {
+        return OauthExchangeSpecDTO.builder()
+                .tokenUrl(TIKTOK_TOKEN)
+                .clientId(clientKey)
+                .secretKey(OauthEnvKeys.TIKTOK_CLIENT_SECRET)
+                .redirectKey(OauthEnvKeys.TIKTOK_REDIRECT_URI)
+                .tokenField(OauthEnvKeys.ACCESS_TOKEN_FIELD)
+                .clientForm(OauthEnvKeys.CLIENT_KEY_FORM)
+                .build();
     }
 }
