@@ -2,6 +2,7 @@ package com.gameapi.boot.api.support;
 
 import com.gameapi.admin.service.AdminOperatorStore;
 import com.gameapi.admin.service.AuthConfigStore;
+import com.gameapi.user.service.OauthAuthCodeStore;
 import com.gameapi.user.service.OauthIdentityVerifier;
 import com.gameapi.user.service.UserLoginAccountStore;
 import com.gameapi.user.service.VerifyCodeCountStore;
@@ -147,6 +148,17 @@ public class MemoryStoreTestConfiguration {
     @ConditionalOnMissingBean(VerifyCodeSender.class)
     public ControllableVerifyCodeSender controllableVerifyCodeSender() {
         return new ControllableVerifyCodeSender();
+    }
+
+    /**
+     * 提供测试用授权码一次性消费存储。
+     *
+     * @return 内存存储
+     */
+    @Bean
+    @ConditionalOnMissingBean(OauthAuthCodeStore.class)
+    public InMemoryOauthAuthCodeStore memoryOauthAuthCodeStore() {
+        return new InMemoryOauthAuthCodeStore();
     }
 
     /**

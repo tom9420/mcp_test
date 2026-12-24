@@ -67,28 +67,44 @@ public final class PasswordLoginService {
     }
 
     private void verifyPassword(long userId, String password, String hash, LoginPolicyDTO policy) {
-        AtomicReference<RuntimeException> failure = new AtomicReference<>();
-        loginStore.mutatePasswordLock(userId, current -> applyAttempt(current, password, hash, policy, failure));
-        RuntimeException thrown = failure.get();
-        if (thrown != null) {
-            throw thrown;
-        }
+        rejectIfLocked(userId, policy);
+        boolean matched = passwordHasher.matches(password, hash);
+        applyMatch(userId, matched, policy);
     }
 
-    private PasswordLockRecordDTO applyAttempt(
+    private void rejectIfLocked(long userId, LoginPolicyDTO policy) {
+        AtomicReference<RuntimeException> failure = new AtomicReference<>();
+        loginStore.mutatePasswordLock(userId, current -> prepareOrReject(current, policy, failure));
+        throwIfFailed(failure);
+    }
+
+    private void applyMatch(long userId, boolean matched, LoginPolicyDTO policy) {
+        AtomicReference<RuntimeException> failure = new AtomicReference<>();
+        loginStore.mutatePasswordLock(userId, current -> applyPrepared(current, matched, policy, failure));
+        throwIfFailed(failure);
+    }
+
+    private static PasswordLockRecordDTO prepareOrReject(
+            PasswordLockRecordDTO current, LoginPolicyDTO policy, AtomicReference<RuntimeException> failure) {
+        PasswordLockRecordDTO prepared = prepare(current, policy);
+        if (PasswordLockRules.lockedNow(prepared, PasswordLockRules.utcNow())) {
+            failure.set(LoginFaults.passwordLocked());
+        }
+        return prepared;
+    }
+
+    private static PasswordLockRecordDTO applyPrepared(
             PasswordLockRecordDTO current,
-            String password,
-            String hash,
+            boolean matched,
             LoginPolicyDTO policy,
             AtomicReference<RuntimeException> failure) {
         LocalDateTime nowUtc = PasswordLockRules.utcNow();
-        PasswordLockRecordDTO prepared =
-                PasswordLockRules.prepare(current, nowUtc, policy.getPasswordDailyUnlockCycles());
+        PasswordLockRecordDTO prepared = prepare(current, policy);
         if (PasswordLockRules.lockedNow(prepared, nowUtc)) {
             failure.set(LoginFaults.passwordLocked());
             return prepared;
         }
-        if (passwordHasher.matches(password, hash)) {
+        if (matched) {
             return PasswordLockRules.clearOnSuccess(prepared);
         }
         PasswordLockRecordDTO failed = PasswordLockRules.recordFailure(prepared, policy, nowUtc);
@@ -98,6 +114,17 @@ public final class PasswordLoginService {
             failure.set(LoginFaults.passwordInvalid());
         }
         return failed;
+    }
+
+    private static PasswordLockRecordDTO prepare(PasswordLockRecordDTO current, LoginPolicyDTO policy) {
+        return PasswordLockRules.prepare(current, PasswordLockRules.utcNow(), policy.getPasswordDailyUnlockCycles());
+    }
+
+    private static void throwIfFailed(AtomicReference<RuntimeException> failure) {
+        RuntimeException thrown = failure.get();
+        if (thrown != null) {
+            throw thrown;
+        }
     }
 
     private static LoginPolicyDTO requirePolicy(LoginPolicyDTO policy) {

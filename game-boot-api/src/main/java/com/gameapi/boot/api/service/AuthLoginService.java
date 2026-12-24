@@ -90,6 +90,8 @@ public class AuthLoginService {
                 .provider(command.getProvider())
                 .authCode(command.getAuthCode())
                 .token(command.getToken())
+                .state(command.getState())
+                .codeVerifier(command.getCodeVerifier())
                 .deviceId(deviceId)
                 .platform(platform)
                 .policy(policy(platform))

@@ -11,6 +11,8 @@ import com.gameapi.boot.api.support.ControllableVerifyCodeSender;
 import com.gameapi.boot.api.support.InMemoryVerifyCodeStore;
 import com.gameapi.common.constant.ClientHeaders;
 import com.gameapi.common.enums.ApiCodes;
+import com.gameapi.user.model.dto.DeviceLoginCommandDTO;
+import com.gameapi.user.service.LoginStore;
 import com.gameapi.user.service.PasswordHasher;
 import com.gameapi.user.service.UserLoginAccountStore;
 import com.jayway.jsonpath.JsonPath;
@@ -22,6 +24,15 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,11 +75,18 @@ class MysqlLoginStoreTest {
 
     private static final String DEVICE = "device-mysql-login";
 
+    private static final String USER_ISOLATION_CMD = "--transaction-isolation=READ-COMMITTED";
+
+    private static final int CONCURRENT_THREADS = 8;
+
+    private static final int LOCK_COUNT = 5;
+
     @Container
     private static final MySQLContainer USER_MYSQL = new MySQLContainer(MYSQL_IMAGE)
             .withDatabaseName("user_db")
             .withUsername("game")
-            .withPassword("test-mysql-secret");
+            .withPassword("test-mysql-secret")
+            .withCommand("mysqld", USER_ISOLATION_CMD);
 
     @Autowired
     private MockMvc mockMvc;
@@ -88,12 +106,15 @@ class MysqlLoginStoreTest {
     @Autowired
     private PasswordHasher passwordHasher;
 
+    @Autowired
+    private LoginStore loginStore;
+
     @DynamicPropertySource
     static void registerDatasourceProperties(DynamicPropertyRegistry registry) throws Exception {
         applySql(Path.of("..", "sql", "mysql", "V1__user.sql"));
         applySql(Path.of("..", "sql", "mysql", "V8__user_register_identity.sql"));
         applySql(Path.of("..", "sql", "mysql", "V9__user_login.sql"));
-        registry.add("game.user-db.jdbc-url", USER_MYSQL::getJdbcUrl);
+        registry.add("game.user-db.jdbc-url", MysqlLoginStoreTest::userJdbcUrl);
         registry.add("game.user-db.username", USER_MYSQL::getUsername);
         registry.add("game.user-db.password", USER_MYSQL::getPassword);
     }
@@ -152,6 +173,64 @@ class MysqlLoginStoreTest {
         assertEquals(
                 "EXPLAIN type check",
                 explainUsesIndex("SELECT user_id, fail_count FROM user_password_lock WHERE user_id = " + userId));
+        assertEquals("READ-COMMITTED", isolation());
+    }
+
+    @Test
+    void successfulPasswordLoginClearsLockedUntil() throws Exception {
+        long userId = registerEmail();
+        loginAccountStore.savePasswordHash(userId, passwordHasher.hash(PASSWORD));
+        for (int i = 0; i < LOCK_COUNT; i++) {
+            mockMvc.perform(emailPassword("Wrong123")).andExpect(status().isBadRequest());
+        }
+        expireLock(userId);
+        mockMvc.perform(emailPassword(PASSWORD)).andExpect(status().isOk());
+        assertEquals(1, countLock(userId));
+        assertTrue(lockedUntilIsNull(userId));
+        assertEquals(0, failCount(userId));
+    }
+
+    @Test
+    void concurrentOauthFirstLoginCreatesOneAccount() throws Exception {
+        oauthVerifier.setProviderUserId("mysql-google-race");
+        List<Integer> statuses = runConcurrent(
+                () -> mockMvc.perform(oauthLogin()).andReturn().getResponse().getStatus());
+        assertEquals(
+                CONCURRENT_THREADS,
+                statuses.stream().filter(code -> code == 200).count());
+        assertEquals(1, countOauth("GOOGLE", "mysql-google-race"));
+        assertEquals(1, countAccounts());
+    }
+
+    @Test
+    void concurrentDeviceUpsertKeepsOneRow() throws Exception {
+        registerPhone();
+        long userId =
+                loginAccountStore.findLoginByPhone(COUNTRY, PHONE).orElseThrow().getUserId();
+        List<Integer> statuses = runConcurrent(() -> {
+            loginStore.upsertDevice(DeviceLoginCommandDTO.builder()
+                    .userId(userId)
+                    .deviceId(DEVICE)
+                    .platform("h5")
+                    .build());
+            return 200;
+        });
+        assertEquals(
+                CONCURRENT_THREADS,
+                statuses.stream().filter(code -> code == 200).count());
+        assertEquals(1, countDevice(userId, DEVICE));
+    }
+
+    @Test
+    void concurrentPasswordLockFirstWriteKeepsOneRow() throws Exception {
+        long userId = registerEmail();
+        loginAccountStore.savePasswordHash(userId, passwordHasher.hash(PASSWORD));
+        List<Integer> statuses = runConcurrent(() -> mockMvc.perform(emailPassword("Wrong123"))
+                .andReturn()
+                .getResponse()
+                .getStatus());
+        assertEquals(0, statuses.stream().filter(code -> code >= 500).count());
+        assertEquals(1, countLock(userId));
     }
 
     private void registerPhone() throws Exception {
@@ -254,6 +333,100 @@ class MysqlLoginStoreTest {
                 + "\",\"codeRequestId\":\""
                 + requestId
                 + "\"}";
+    }
+
+    private static String userJdbcUrl() {
+        String url = USER_MYSQL.getJdbcUrl();
+        String separator = url.contains("?") ? "&" : "?";
+        return url + separator + "sessionVariables=transaction_isolation='READ-COMMITTED'";
+    }
+
+    private List<Integer> runConcurrent(StatusCall call) throws Exception {
+        return runConcurrentIndexed(index -> call.get());
+    }
+
+    private List<Integer> runConcurrentIndexed(IndexedStatusCall call) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(CONCURRENT_THREADS);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Integer>> futures = new ArrayList<>();
+        try {
+            for (int i = 0; i < CONCURRENT_THREADS; i++) {
+                int index = i;
+                futures.add(pool.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    return call.get(index);
+                }));
+            }
+            start.countDown();
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> future : futures) {
+                statuses.add(future.get(20, TimeUnit.SECONDS));
+            }
+            return statuses;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private void expireLock(long userId) throws Exception {
+        try (Connection connection = DriverManager.getConnection(
+                        USER_MYSQL.getJdbcUrl(), USER_MYSQL.getUsername(), USER_MYSQL.getPassword());
+                PreparedStatement statement = connection.prepareStatement(
+                        "UPDATE user_password_lock SET locked_until = ? WHERE user_id = ?")) {
+            statement.setTimestamp(1, Timestamp.from(Instant.now().minusSeconds(60)));
+            statement.setLong(2, userId);
+            statement.executeUpdate();
+        }
+    }
+
+    private boolean lockedUntilIsNull(long userId) throws Exception {
+        try (Connection connection = DriverManager.getConnection(
+                        USER_MYSQL.getJdbcUrl(), USER_MYSQL.getUsername(), USER_MYSQL.getPassword());
+                PreparedStatement statement =
+                        connection.prepareStatement("SELECT locked_until FROM user_password_lock WHERE user_id = ?")) {
+            statement.setLong(1, userId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                resultSet.next();
+                return resultSet.getTimestamp(1) == null;
+            }
+        }
+    }
+
+    private int failCount(long userId) throws Exception {
+        try (Connection connection = DriverManager.getConnection(
+                        USER_MYSQL.getJdbcUrl(), USER_MYSQL.getUsername(), USER_MYSQL.getPassword());
+                PreparedStatement statement =
+                        connection.prepareStatement("SELECT fail_count FROM user_password_lock WHERE user_id = ?")) {
+            statement.setLong(1, userId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                resultSet.next();
+                return resultSet.getInt(1);
+            }
+        }
+    }
+
+    private String isolation() throws Exception {
+        try (Connection connection =
+                        DriverManager.getConnection(userJdbcUrl(), USER_MYSQL.getUsername(), USER_MYSQL.getPassword());
+                Statement statement = connection.createStatement();
+                ResultSet resultSet = statement.executeQuery("SELECT @@transaction_isolation")) {
+            resultSet.next();
+            return resultSet.getString(1);
+        }
+    }
+
+    private int countAccounts() {
+        return count("SELECT COUNT(*) FROM user_account WHERE register_method = ?", "OAUTH");
+    }
+
+    @FunctionalInterface
+    private interface StatusCall {
+        int get() throws Exception;
+    }
+
+    @FunctionalInterface
+    private interface IndexedStatusCall {
+        int get(int index) throws Exception;
     }
 
     private static void clearUserRows() throws Exception {

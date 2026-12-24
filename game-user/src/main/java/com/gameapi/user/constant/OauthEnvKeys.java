@@ -69,6 +69,21 @@ public final class OauthEnvKeys {
     /** 换票表单回调字段。 */
     public static final String REDIRECT_URI_FORM = "&redirect_uri=";
 
+    /** 换票表单客户端 ID 字段。 */
+    public static final String CLIENT_ID_FORM = "&client_id=";
+
+    /** 换票表单客户端密钥字段。 */
+    public static final String CLIENT_SECRET_FORM = "&client_secret=";
+
+    /** 换票表单 PKCE 校验字段。 */
+    public static final String CODE_VERIFIER_FORM = "&code_verifier=";
+
+    /** 授权码与 state 一次性消费键前缀。 */
+    public static final String AUTH_CODE_KEY_PREFIX = "game:auth:oauth:";
+
+    /** 授权码与 state 一次性消费 TTL 秒数。 */
+    public static final int AUTH_CODE_TTL_SECONDS = 600;
+
     private OauthEnvKeys() {
         // 禁止实例化。
     }

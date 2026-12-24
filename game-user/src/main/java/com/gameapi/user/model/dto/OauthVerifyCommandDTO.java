@@ -18,6 +18,12 @@ public class OauthVerifyCommandDTO {
     /** 平台令牌，可空。 */
     private final String token;
 
+    /** 授权码流程的一次性 state，可空。 */
+    private final String state;
+
+    /** 授权码流程的 PKCE code_verifier，可空。 */
+    private final String codeVerifier;
+
     /** 客户端平台。 */
     private final String platform;
 

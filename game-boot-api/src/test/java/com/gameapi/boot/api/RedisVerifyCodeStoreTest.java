@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.gameapi.user.enums.VerifyCodeChannel;
 import com.gameapi.user.model.dto.VerifyCodeRecordDTO;
 import com.gameapi.user.model.dto.VerifyTokenRecordDTO;
+import com.gameapi.user.redis.RedisOauthAuthCodeAccess;
 import com.gameapi.user.redis.RedisVerifyCodeAccess;
 import com.gameapi.user.redis.RedisVerifyCodeCountAccess;
 import com.gameapi.user.service.VerifyCodeKeys;
@@ -54,6 +55,8 @@ class RedisVerifyCodeStoreTest {
 
     private static final int AWAIT_SECONDS = 10;
 
+    private static final int OAUTH_CODE_TTL = 600;
+
     private static GenericContainer<?> redisContainer;
 
     private static LettuceConnectionFactory connectionFactory;
@@ -95,6 +98,17 @@ class RedisVerifyCodeStoreTest {
         store = new RedisVerifyCodeAccess(redis);
         countStore = new RedisVerifyCodeCountAccess(redis);
         store.ping();
+    }
+
+    @Test
+    void oauthAuthCodeAndStateConsumeOnceWithTtl() {
+        RedisOauthAuthCodeAccess oauthStore = new RedisOauthAuthCodeAccess(redis);
+        oauthStore.ping();
+        assertTrue(oauthStore.consumeOnce("code-hash-1", "state-hash-1"));
+        assertFalse(oauthStore.consumeOnce("code-hash-1", "state-hash-1"));
+        Long ttl = redis.getExpire("game:auth:oauth:code:code-hash-1");
+        assertNotNull(ttl);
+        assertTrue(ttl > 0 && ttl <= OAUTH_CODE_TTL);
     }
 
     @Test

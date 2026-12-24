@@ -13,6 +13,7 @@ import com.gameapi.boot.api.support.ControllableOauthIdentityVerifier;
 import com.gameapi.boot.api.support.ControllableVerifyCodeSender;
 import com.gameapi.boot.api.support.InMemoryAuthConfigStore;
 import com.gameapi.boot.api.support.InMemoryLoginStore;
+import com.gameapi.boot.api.support.InMemoryOauthAuthCodeStore;
 import com.gameapi.boot.api.support.InMemoryUserStore;
 import com.gameapi.boot.api.support.InMemoryVerifyCodeStore;
 import com.gameapi.common.constant.AuthHeaders;
@@ -94,6 +95,9 @@ class AuthLoginApiTest {
     private ControllableOauthIdentityVerifier oauthVerifier;
 
     @Autowired
+    private InMemoryOauthAuthCodeStore oauthAuthCodeStore;
+
+    @Autowired
     private PasswordHasher passwordHasher;
 
     @BeforeEach
@@ -104,6 +108,7 @@ class AuthLoginApiTest {
         authConfigService.invalidatePublishedCache();
         loginStore.reset();
         oauthVerifier.reset();
+        oauthAuthCodeStore.reset();
         if (userStore instanceof InMemoryUserStore memoryUsers) {
             memoryUsers.reset();
         }
@@ -247,6 +252,19 @@ class AuthLoginApiTest {
                         .findLoginByEmail(EMAIL.trim().toLowerCase())
                         .orElseThrow()
                         .getUserId());
+    }
+
+    @Test
+    void oauthAuthCodeRequiresPkceAndConsumesOnce() throws Exception {
+        oauthVerifier.setProviderUserId("google-code-1");
+        mockMvc.perform(oauthAuthCode("GOOGLE", "code-1", null, null, "h5"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.LOGIN_OAUTH_INVALID.name()));
+        mockMvc.perform(oauthAuthCode("GOOGLE", "code-1", "state-1", "verifier-1", "h5"))
+                .andExpect(status().isOk());
+        mockMvc.perform(oauthAuthCode("GOOGLE", "code-1", "state-1", "verifier-1", "h5"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.LOGIN_OAUTH_INVALID.name()));
     }
 
     @Test
@@ -412,6 +430,28 @@ class AuthLoginApiTest {
                 .header(ClientHeaders.DEVICE_ID, DEVICE)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"provider\":\"" + provider + "\",\"token\":\"" + token + "\"}");
+    }
+
+    private MockHttpServletRequestBuilder oauthAuthCode(
+            String provider, String authCode, String state, String codeVerifier, String platform) {
+        StringBuilder body = new StringBuilder("{\"provider\":\"")
+                .append(provider)
+                .append("\",\"authCode\":\"")
+                .append(authCode)
+                .append("\"");
+        if (state != null) {
+            body.append(",\"state\":\"").append(state).append("\"");
+        }
+        if (codeVerifier != null) {
+            body.append(",\"codeVerifier\":\"").append(codeVerifier).append("\"");
+        }
+        body.append("}");
+        return post("/api/auth/oauth/login")
+                .header(ClientHeaders.PLATFORM, platform)
+                .header(ClientHeaders.APP_VERSION, "1.0.0")
+                .header(ClientHeaders.DEVICE_ID, DEVICE)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body.toString());
     }
 
     private void publish(String key, String value, String reason) throws Exception {

@@ -105,6 +105,8 @@ public class AuthLoginController {
                         .provider(body.getProvider())
                         .authCode(body.getAuthCode())
                         .token(body.getToken())
+                        .state(body.getState())
+                        .codeVerifier(body.getCodeVerifier())
                         .build(),
                 request.getHeader(ClientHeaders.PLATFORM),
                 request.getHeader(ClientHeaders.DEVICE_ID));

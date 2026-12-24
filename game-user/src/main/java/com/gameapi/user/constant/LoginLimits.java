@@ -12,6 +12,12 @@ public final class LoginLimits {
     /** 第三方授权码或令牌最大长度。 */
     public static final int OAUTH_SECRET_MAX_LENGTH = 4096;
 
+    /** 第三方登录 state 最大长度。 */
+    public static final int OAUTH_STATE_MAX_LENGTH = 128;
+
+    /** PKCE code_verifier 最大长度。 */
+    public static final int OAUTH_VERIFIER_MAX_LENGTH = 128;
+
     /** 第三方平台用户 ID 最大长度。 */
     public static final int PROVIDER_USER_ID_MAX_LENGTH = 128;
 

@@ -4,6 +4,7 @@ import com.gameapi.user.service.AccessTokenService;
 import com.gameapi.user.service.CodeLoginService;
 import com.gameapi.user.service.LoginSessionService;
 import com.gameapi.user.service.LoginStore;
+import com.gameapi.user.service.OauthAuthCodeStore;
 import com.gameapi.user.service.OauthIdentityVerifier;
 import com.gameapi.user.service.OauthLoginService;
 import com.gameapi.user.service.PasswordHasher;
@@ -81,13 +82,18 @@ public class LoginServiceConfiguration {
      * @param loginStore 登录存储
      * @param oauthIdentityVerifier 第三方校验器
      * @param loginSessionService 登录会话
+     * @param oauthAuthCodeStore 授权码一次性消费存储
+     * @param verifyCodeHasher 授权码哈希器
      * @return 第三方登录服务
      */
     @Bean
     public OauthLoginService oauthLoginService(
             LoginStore loginStore,
             OauthIdentityVerifier oauthIdentityVerifier,
-            LoginSessionService loginSessionService) {
-        return new OauthLoginService(loginStore, oauthIdentityVerifier, loginSessionService);
+            LoginSessionService loginSessionService,
+            OauthAuthCodeStore oauthAuthCodeStore,
+            VerifyCodeHasher verifyCodeHasher) {
+        return new OauthLoginService(
+                loginStore, oauthIdentityVerifier, loginSessionService, oauthAuthCodeStore, verifyCodeHasher);
     }
 }

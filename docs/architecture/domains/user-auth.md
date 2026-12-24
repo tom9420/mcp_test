@@ -308,9 +308,10 @@
 
 #### `POST /api/auth/oauth/login`
 
-- 请求：`provider`，以及 `authCode` 或 `token` 至少一项。平台只读 Header。
-- 只按 `provider + 平台用户 ID` 匹配；没有绑定则创建新账号。第三方邮箱即使已被占用也不合并。
-- `APPLE` 仅 `ios` 且开关打开时可用。
+- 请求：`provider`，以及 `authCode` 或 `token` 至少一项。平台只读 Header。走 `authCode` 时必须同时提交一次性 `state` 与 PKCE `codeVerifier`；服务端把二者哈希后写入 Redis 键 `game:auth:oauth:`，TTL 600 秒，重复提交拒绝。
+- 只按 `provider + 平台用户 ID` 匹配；没有绑定则创建新账号。第三方邮箱即使已被占用也不合并。仅当 `email_verified=true` 时才采信第三方邮箱，且该邮箱不参与账号匹配。
+- `APPLE` 仅 `ios` 且开关打开时可用。Apple `id_token` 必须按 JWKS 做 RS256 验签，并校验 `exp`/`nbf`/`iss`/`aud`；授权码换票使用环境变量中的私钥签发短期 ES256 `client_secret`。
+- Google 直传令牌走 `tokeninfo` 并核对本应用 `aud`、`iss` 与 `exp`。Facebook 直传令牌先走 `debug_token` 核验 `is_valid` 与 `app_id`。X 与 TikTok 没有对等的应用归属自省，只接受服务端授权码换票。
 - 成功 `data`：`token`、`bindPhoneStatus`、`userInfo`。
 - 凭据只来自环境变量。未配置时该平台失败关闭。测试使用可控替身。
 

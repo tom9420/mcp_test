@@ -25,4 +25,12 @@ public class OauthLoginRequest {
     /** 平台令牌，可空。 */
     @Size(max = LoginLimits.OAUTH_SECRET_MAX_LENGTH)
     private String token;
+
+    /** 授权码流程的一次性 state，可空。 */
+    @Size(max = LoginLimits.OAUTH_STATE_MAX_LENGTH)
+    private String state;
+
+    /** 授权码流程的 PKCE code_verifier，可空。 */
+    @Size(max = LoginLimits.OAUTH_VERIFIER_MAX_LENGTH)
+    private String codeVerifier;
 }

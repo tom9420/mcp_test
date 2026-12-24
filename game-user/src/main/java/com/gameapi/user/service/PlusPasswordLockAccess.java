@@ -1,5 +1,6 @@
 package com.gameapi.user.service;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.gameapi.common.util.UtcTimes;
 import com.gameapi.user.login.mapper.UserPasswordLockMapper;
 import com.gameapi.user.model.dto.PasswordLockRecordDTO;
@@ -7,7 +8,6 @@ import com.gameapi.user.model.entity.UserPasswordLockEntity;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** 密码锁定行的加锁读写。 */
@@ -28,49 +28,38 @@ final class PlusPasswordLockAccess {
     }
 
     PasswordLockRecordDTO mutate(long userId, PasswordLockMutator mutator) {
-        return transactionTemplate.execute(status -> mutateLocked(userId, mutator));
+        return LoginTxRetry.call(() -> transactionTemplate.execute(status -> mutateLocked(userId, mutator)));
     }
 
     private PasswordLockRecordDTO mutateLocked(long userId, PasswordLockMutator mutator) {
-        ensureLockRow(userId);
-        UserPasswordLockEntity locked = lockMapper.lockByUserId(userId);
-        if (locked == null) {
-            throw new IllegalStateException("password lock row missing");
-        }
+        UserPasswordLockEntity locked = lockExistingOrCreate(userId);
         PasswordLockRecordDTO next = mutator.apply(toLockRecord(locked));
         persistLock(next);
         return next;
     }
 
-    private void ensureLockRow(long userId) {
-        if (lockMapper.selectById(userId) != null) {
-            return;
+    private UserPasswordLockEntity lockExistingOrCreate(long userId) {
+        UserPasswordLockEntity locked = lockMapper.lockByUserId(userId);
+        if (locked != null) {
+            return locked;
         }
-        UserPasswordLockEntity row = new UserPasswordLockEntity();
-        row.setUserId(userId);
-        row.setFailCount(0);
-        row.setLockedUntil(null);
-        row.setUtcDay(LocalDate.ofInstant(UtcTimes.now(), ZoneOffset.UTC));
-        row.setUnlockCycleCount(0);
-        row.setUpdatedAt(utcNow());
-        try {
-            lockMapper.insert(row);
-        } catch (DuplicateKeyException ex) {
-            if (lockMapper.selectById(userId) == null) {
-                throw ex;
-            }
+        lockMapper.insertIgnore(userId, LocalDate.ofInstant(UtcTimes.now(), ZoneOffset.UTC), utcNow());
+        locked = lockMapper.lockByUserId(userId);
+        if (locked == null) {
+            throw new IllegalStateException("password lock row missing");
         }
+        return locked;
     }
 
     private void persistLock(PasswordLockRecordDTO next) {
-        UserPasswordLockEntity row = new UserPasswordLockEntity();
-        row.setUserId(next.getUserId());
-        row.setFailCount(next.getFailCount());
-        row.setLockedUntil(next.getLockedUntil());
-        row.setUtcDay(next.getUtcDay());
-        row.setUnlockCycleCount(next.getUnlockCycleCount());
-        row.setUpdatedAt(utcNow());
-        lockMapper.updateById(row);
+        LambdaUpdateWrapper<UserPasswordLockEntity> update = new LambdaUpdateWrapper<>();
+        update.eq(UserPasswordLockEntity::getUserId, next.getUserId())
+                .set(UserPasswordLockEntity::getFailCount, next.getFailCount())
+                .set(UserPasswordLockEntity::getLockedUntil, next.getLockedUntil())
+                .set(UserPasswordLockEntity::getUtcDay, next.getUtcDay())
+                .set(UserPasswordLockEntity::getUnlockCycleCount, next.getUnlockCycleCount())
+                .set(UserPasswordLockEntity::getUpdatedAt, utcNow());
+        lockMapper.update(null, update);
     }
 
     private static PasswordLockRecordDTO toLockRecord(UserPasswordLockEntity row) {

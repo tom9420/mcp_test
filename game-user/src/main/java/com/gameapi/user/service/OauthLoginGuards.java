@@ -45,10 +45,7 @@ final class OauthLoginGuards {
         if (!hasCode && !hasToken) {
             throw OauthLoginFaults.oauthInvalid();
         }
-        if (LoginLimits.tooLong(command.getAuthCode(), LoginLimits.OAUTH_SECRET_MAX_LENGTH)
-                || LoginLimits.tooLong(command.getToken(), LoginLimits.OAUTH_SECRET_MAX_LENGTH)) {
-            throw OauthLoginFaults.oauthInvalid();
-        }
+        OauthAuthCodeGuards.requireProof(command, hasCode);
     }
 
     static String requireProviderUserId(OauthIdentityDTO identity) {

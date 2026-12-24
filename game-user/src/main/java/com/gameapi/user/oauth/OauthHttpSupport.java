@@ -24,6 +24,7 @@ public final class OauthHttpSupport {
     public OauthHttpSupport() {
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(OauthEnvKeys.HTTP_TIMEOUT_SECONDS))
+                .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
     }
 
