@@ -57,11 +57,13 @@ public final class EmailPasswordSetService {
             throw PasswordSetFaults.sourceInvalid();
         }
         String email = VerifyCodeNormalizer.requireTarget(VerifyCodeScene.EMAIL_LOGIN, command.getEmail(), null);
+        if (source == EmailPasswordSource.RESET) {
+            consumeToken(command.getVerifyToken(), VerifyCodeScene.EMAIL_PASSWORD_RESET, email);
+        }
         LoginAccountDTO account = resolveAccount(source, email, command.getUserId());
-        VerifyCodeScene scene = source == EmailPasswordSource.RESET
-                ? VerifyCodeScene.EMAIL_PASSWORD_RESET
-                : VerifyCodeScene.EMAIL_PASSWORD_SET;
-        consumeToken(command.getVerifyToken(), scene, email);
+        if (source == EmailPasswordSource.PROFILE) {
+            consumeToken(command.getVerifyToken(), VerifyCodeScene.EMAIL_PASSWORD_SET, email);
+        }
         persistPassword(account.getUserId(), command.getNewPassword());
         return PasswordSetResultDTO.builder()
                 .passwordSet(true)

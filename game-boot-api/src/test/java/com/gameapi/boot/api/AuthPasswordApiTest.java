@@ -43,6 +43,10 @@ class AuthPasswordApiTest {
 
     private static final String OTHER_EMAIL = "other-reset@example.com";
 
+    private static final String MISSING_EMAIL = "missing-reset@example.com";
+
+    private static final String INVALID_TOKEN = "invalid-reset-token";
+
     private static final String PHONE = "2025550188";
 
     private static final String COUNTRY = "1";
@@ -186,6 +190,40 @@ class AuthPasswordApiTest {
         mockMvc.perform(authSet(OTHER_EMAIL, setToken, PASSWORD, PASSWORD, "profile", token))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_EMAIL_MISMATCH.name()));
+        mockMvc.perform(authSet(EMAIL, setToken, PASSWORD, PASSWORD, "profile", token))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void resetInvalidTokenFailsBeforeAccountLookup() throws Exception {
+        registerEmail(EMAIL);
+        ((InMemoryUserStore) userStore).markUnavailable(userIdOf(EMAIL));
+        mockMvc.perform(authSet(EMAIL, INVALID_TOKEN, PASSWORD, PASSWORD, "reset", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_TOKEN_INVALID.name()));
+        String verifyToken = issuePasswordToken("EMAIL_PASSWORD_RESET", EMAIL, null);
+        mockMvc.perform(authSet(EMAIL, verifyToken, PASSWORD, PASSWORD, "reset", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.LOGIN_ACCOUNT_DISABLED.name()));
+        mockMvc.perform(authSet(EMAIL, verifyToken, PASSWORD, PASSWORD, "reset", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_TOKEN_INVALID.name()));
+    }
+
+    @Test
+    void resetTokenIsNotRestoredWhenAccountMissing() throws Exception {
+        String verifyToken = issuePasswordToken("EMAIL_PASSWORD_RESET", MISSING_EMAIL, null);
+        mockMvc.perform(authSet(MISSING_EMAIL, verifyToken, PASSWORD, PASSWORD, "reset", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_TOKEN_INVALID.name()));
+        codeStore.clearCooldown();
+        registerEmail(MISSING_EMAIL);
+        mockMvc.perform(authSet(MISSING_EMAIL, verifyToken, PASSWORD, PASSWORD, "reset", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_TOKEN_INVALID.name()));
+        mockMvc.perform(emailPasswordLogin(MISSING_EMAIL, PASSWORD))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ApiCodes.LOGIN_PASSWORD_NOT_SET.name()));
     }
 
     @Test

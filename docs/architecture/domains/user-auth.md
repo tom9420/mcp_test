@@ -375,9 +375,9 @@
 
 - 请求：`email`、`verifyToken`、`newPassword`、`confirmPassword`、`source`。`source` 只接受 `profile` 或 `reset`。
 - 成功 `data`：`passwordSet=true`、`resetResult`。`reset` 时 `resetResult=true`，`profile` 时为 false。
-- `source=profile` 必须登录。邮箱必须等于当前账号已绑定邮箱。消费 `EMAIL_PASSWORD_SET` 的 `verifyToken`。
-- `source=reset` 不要求登录。消费 `EMAIL_PASSWORD_RESET` 的 `verifyToken`。按 `uk_email` 查找账号，找不到则失败且不创建账号。
-- 规则失败、账号不存在、状态不可用或邮箱不匹配发生在消费令牌之前。令牌一旦消费成功，后续写库失败也不恢复。
+- `source=profile` 必须登录。邮箱必须等于当前账号已绑定邮箱。登录、绑定邮箱与账号状态校验发生在消费 `EMAIL_PASSWORD_SET` 的 `verifyToken` 之前。
+- `source=reset` 不要求登录。先校验并一次性消费 `EMAIL_PASSWORD_RESET` 的 `verifyToken`，再按 `uk_email` 查找账号并校验状态。找不到账号则失败且不创建账号。
+- 密码规则失败发生在消费令牌之前。`reset` 路径上，令牌一旦消费成功，即使随后发现账号不存在或状态不允许，令牌也不恢复。写库失败同样不恢复已消费令牌。
 
 #### `POST /api/user/security/password/set`
 

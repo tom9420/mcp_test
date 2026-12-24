@@ -30,6 +30,8 @@ public final class InMemoryUserStore implements UserStore, UserLoginAccountStore
 
     private static final long INITIAL_ID = 1000L;
 
+    private static final int UNAVAILABLE_STATUS = 2;
+
     private final AtomicLong ids = new AtomicLong(INITIAL_ID);
     private final Map<Long, UserRecord> users = new ConcurrentHashMap<>();
     private final Map<Long, String> hashes = new ConcurrentHashMap<>();
@@ -259,5 +261,31 @@ public final class InMemoryUserStore implements UserStore, UserLoginAccountStore
                         .email(current.getEmail())
                         .registerMethod(current.getRegisterMethod())
                         .build());
+    }
+
+    /**
+     * 将测试账号标为不可用，便于覆盖状态门禁。
+     *
+     * @param userId 用户 ID
+     */
+    public void markUnavailable(long userId) {
+        LoginAccountDTO current = identities.get(userId);
+        if (current == null) {
+            return;
+        }
+        identities.put(
+                userId,
+                LoginAccountDTO.builder()
+                        .userId(current.getUserId())
+                        .status(UNAVAILABLE_STATUS)
+                        .countryCode(current.getCountryCode())
+                        .phone(current.getPhone())
+                        .email(current.getEmail())
+                        .registerMethod(current.getRegisterMethod())
+                        .build());
+        UserRecord record = users.get(userId);
+        if (record != null) {
+            users.put(userId, new UserRecord(record.getUserId(), record.getLoginName(), UNAVAILABLE_STATUS));
+        }
     }
 }
