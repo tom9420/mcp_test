@@ -220,6 +220,7 @@ class MysqlAuthConfigStoreTest {
     private static void initSchema() throws Exception {
         applySql(Path.of("..", "sql", "mysql", "V6__admin.sql"));
         applySql(Path.of("..", "sql", "mysql", "V7__auth_config.sql"));
+        applySql(Path.of("..", "sql", "mysql", "V13__wallet_admin.sql"));
     }
 
     private static void applySql(Path sqlFile) throws Exception {

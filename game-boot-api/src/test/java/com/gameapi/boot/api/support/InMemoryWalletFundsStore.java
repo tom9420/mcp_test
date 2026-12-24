@@ -1,7 +1,6 @@
 package com.gameapi.boot.api.support;
 
 import com.gameapi.common.enums.WalletCurrency;
-import com.gameapi.wallet.enums.WalletBizType;
 import com.gameapi.wallet.model.dto.WalletFundsCommand;
 import com.gameapi.wallet.model.dto.WalletFundsResult;
 import com.gameapi.wallet.model.dto.WalletSnapshot;
@@ -103,11 +102,13 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
     }
 
     private void assertRelease(WalletFundsCommand command) {
-        if (command.getBizType() != WalletBizType.REDEEM_RELEASE) {
+        if (!command.releaseAction()) {
             return;
         }
         MemoryHold hold = holds.get(command.getHoldId());
-        if (hold == null || hold.userId != command.getUserId()) {
+        if (hold == null
+                || hold.userId != command.getUserId()
+                || !command.expectedHoldType().name().equals(hold.bizType)) {
             throw WalletFundsErrors.holdMissing();
         }
         if (command.getAmountMinor() > hold.remain) {
@@ -173,11 +174,11 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
     private WalletFundsResult recordSuccess(WalletFundsCommand command, WalletSnapshot after) {
         Long ledgerId = command.getAmountMinor() == 0L ? null : ids.getAndIncrement();
         Long holdId = command.getHoldId();
-        if (command.getBizType() == WalletBizType.REDEEM_HOLD) {
+        if (command.holdAction()) {
             holdId = ids.getAndIncrement();
-            holds.put(holdId, new MemoryHold(command.getUserId(), command.getAmountMinor()));
+            holds.put(holdId, new MemoryHold(command.getUserId(), command.getAmountMinor(), command.bizTypeName()));
         }
-        if (command.getBizType() == WalletBizType.REDEEM_RELEASE && command.getAmountMinor() > 0L) {
+        if (command.releaseAction() && command.getAmountMinor() > 0L) {
             holds.get(command.getHoldId()).remain -= command.getAmountMinor();
         }
         MemoryIdem row = new MemoryIdem(
@@ -261,11 +262,13 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
 
     private static final class MemoryHold {
         private final long userId;
+        private final String bizType;
         private long remain;
 
-        private MemoryHold(long userId, long remain) {
+        private MemoryHold(long userId, long remain, String bizType) {
             this.userId = userId;
             this.remain = remain;
+            this.bizType = bizType;
         }
     }
 }

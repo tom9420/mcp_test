@@ -9,5 +9,11 @@ public enum WalletBizType {
     /** Redeem 冻结。 */
     REDEEM_HOLD,
     /** Redeem 释放。 */
-    REDEEM_RELEASE
+    REDEEM_RELEASE,
+    /** 人工调账加款或扣款。 */
+    MANUAL_ADJUST,
+    /** 人工冻结。 */
+    ADMIN_HOLD,
+    /** 人工解冻。 */
+    ADMIN_RELEASE
 }

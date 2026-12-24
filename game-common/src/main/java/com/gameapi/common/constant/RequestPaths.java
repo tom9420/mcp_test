@@ -18,8 +18,20 @@ public final class RequestPaths {
     /** 后台接口前缀。 */
     public static final String ADMIN_PREFIX = "/admin";
 
+    /** 需求清单中的后台接口前缀。 */
+    public static final String API_ADMIN_PREFIX = "/api/admin";
+
     /** 后台登录路径。 */
     public static final String ADMIN_LOGIN_PATH = "/admin/auth/login";
+
+    /** 后台钱包配置路径。 */
+    public static final String ADMIN_WALLET_CONFIG_PATH = "/api/admin/wallet/config";
+
+    /** 后台钱包调账路径。 */
+    public static final String ADMIN_WALLET_ADJUST_PATH = "/api/admin/wallet/adjust";
+
+    /** 后台钱包异常队列路径。 */
+    public static final String ADMIN_WALLET_EXCEPTION_PATH = "/api/admin/wallet/exception";
 
     private static final char MATRIX_SEPARATOR = ';';
 

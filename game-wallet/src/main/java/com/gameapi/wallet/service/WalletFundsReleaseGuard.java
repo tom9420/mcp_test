@@ -1,6 +1,5 @@
 package com.gameapi.wallet.service;
 
-import com.gameapi.wallet.enums.WalletBizType;
 import com.gameapi.wallet.enums.WalletIdempotentStatus;
 import com.gameapi.wallet.enums.WalletLedgerDirection;
 import com.gameapi.wallet.mapper.WalletPreferenceMapper;
@@ -8,7 +7,7 @@ import com.gameapi.wallet.model.dto.WalletFundsCommand;
 import com.gameapi.wallet.model.dto.WalletReleaseSumQuery;
 import com.gameapi.wallet.model.entity.WalletIdempotentEntity;
 
-/** 校验 Redeem hold 是否仍可按请求金额释放。 */
+/** 校验 hold 是否仍可按请求金额释放，并按业务类型隔离 Redeem 与人工冻结。 */
 public final class WalletFundsReleaseGuard {
 
     private final WalletPreferenceMapper preferenceMapper;
@@ -32,7 +31,7 @@ public final class WalletFundsReleaseGuard {
             return;
         }
         WalletIdempotentEntity hold = preferenceMapper.findIdempotentById(command.getHoldId());
-        if (!validHold(hold, command.getUserId())) {
+        if (!validHold(hold, command)) {
             throw WalletFundsErrors.holdMissing();
         }
         long remain = hold.getAmount() - releasedAmount(command);
@@ -41,11 +40,11 @@ public final class WalletFundsReleaseGuard {
         }
     }
 
-    private boolean validHold(WalletIdempotentEntity hold, long userId) {
+    private boolean validHold(WalletIdempotentEntity hold, WalletFundsCommand command) {
         return hold != null
                 && hold.getUserId() != null
-                && hold.getUserId() == userId
-                && WalletBizType.REDEEM_HOLD.name().equals(hold.getBizType())
+                && hold.getUserId() == command.getUserId()
+                && command.expectedHoldType().name().equals(hold.getBizType())
                 && WalletFundsSupport.success(hold);
     }
 
@@ -55,6 +54,7 @@ public final class WalletFundsReleaseGuard {
                 .holdId(Long.toString(command.getHoldId()))
                 .direction(WalletLedgerDirection.RELEASE.code())
                 .status(WalletIdempotentStatus.SUCCESS.code())
+                .bizType(command.bizTypeName())
                 .build());
         return sum == null ? 0L : sum;
     }

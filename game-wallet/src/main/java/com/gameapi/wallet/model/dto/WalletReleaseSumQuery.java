@@ -19,4 +19,7 @@ public class WalletReleaseSumQuery {
 
     /** 成功状态。 */
     private final int status;
+
+    /** 释放业务类型，用于隔离 Redeem 与人工解冻。 */
+    private final String bizType;
 }

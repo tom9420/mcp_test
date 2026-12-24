@@ -7,6 +7,7 @@ import com.gameapi.common.exception.ApiException;
 import com.gameapi.wallet.constant.WalletFundsLimits;
 import com.gameapi.wallet.enums.WalletBizType;
 import com.gameapi.wallet.enums.WalletLedgerDirection;
+import com.gameapi.wallet.model.dto.WalletAdminFundsCommand;
 import com.gameapi.wallet.model.dto.WalletCreditCommand;
 import com.gameapi.wallet.model.dto.WalletCreditDTO;
 import com.gameapi.wallet.model.dto.WalletFundsCommand;
@@ -16,13 +17,22 @@ import com.gameapi.wallet.model.dto.WalletHoldDTO;
 import com.gameapi.wallet.model.dto.WalletReleaseCommand;
 import com.gameapi.wallet.model.dto.WalletReleaseDTO;
 import java.net.HttpURLConnection;
-import lombok.RequiredArgsConstructor;
 
-/** 内部入账、扣减、Redeem 冻结与释放。 */
-@RequiredArgsConstructor
+/** 内部入账、扣减、Redeem 冻结与释放，以及后台人工调账。 */
 public class WalletFundsService {
 
     private final WalletFundsStore walletFundsStore;
+    private final WalletAdminFundsApplier adminFundsApplier;
+
+    /**
+     * 构造资金服务。
+     *
+     * @param walletFundsStore 资金存储
+     */
+    public WalletFundsService(WalletFundsStore walletFundsStore) {
+        this.walletFundsStore = walletFundsStore;
+        this.adminFundsApplier = new WalletAdminFundsApplier(walletFundsStore);
+    }
 
     /**
      * 入账。
@@ -99,6 +109,46 @@ public class WalletFundsService {
                 .scBalance(WalletAmountFormat.sc(result.getAvailableAfter()))
                 .lockedScBalance(WalletAmountFormat.sc(result.getLockedScAfter()))
                 .build();
+    }
+
+    /**
+     * 人工加款。
+     *
+     * @param command 调账命令
+     * @return 入账结果
+     */
+    public WalletCreditDTO manualCredit(WalletAdminFundsCommand command) {
+        return adminFundsApplier.applyManual(command, WalletLedgerDirection.CREDIT);
+    }
+
+    /**
+     * 人工扣款。
+     *
+     * @param command 调账命令
+     * @return 扣减结果
+     */
+    public WalletCreditDTO manualDebit(WalletAdminFundsCommand command) {
+        return adminFundsApplier.applyManual(command, WalletLedgerDirection.DEBIT);
+    }
+
+    /**
+     * 人工冻结 SC。
+     *
+     * @param command 调账命令
+     * @return 冻结结果
+     */
+    public WalletHoldDTO adminHold(WalletAdminFundsCommand command) {
+        return adminFundsApplier.adminHold(command);
+    }
+
+    /**
+     * 人工解冻指定 ADMIN_HOLD。
+     *
+     * @param command 调账命令
+     * @return 释放结果
+     */
+    public WalletReleaseDTO adminRelease(WalletAdminFundsCommand command) {
+        return adminFundsApplier.adminRelease(command);
     }
 
     private WalletCreditDTO creditOrDebit(

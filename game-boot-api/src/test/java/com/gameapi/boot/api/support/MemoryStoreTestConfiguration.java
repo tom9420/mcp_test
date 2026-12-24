@@ -2,6 +2,9 @@ package com.gameapi.boot.api.support;
 
 import com.gameapi.admin.service.AdminOperatorStore;
 import com.gameapi.admin.service.AuthConfigStore;
+import com.gameapi.admin.service.WalletAdjustStore;
+import com.gameapi.admin.service.WalletConfigStore;
+import com.gameapi.admin.service.WalletExceptionStore;
 import com.gameapi.user.service.OauthAuthCodeStore;
 import com.gameapi.user.service.OauthIdentityVerifier;
 import com.gameapi.user.service.PasswordProofStore;
@@ -80,6 +83,42 @@ public class MemoryStoreTestConfiguration {
     @Conditional(MissingAdminJdbcCondition.class)
     public InMemoryAuthConfigStore memoryAuthConfigStore() {
         return new InMemoryAuthConfigStore();
+    }
+
+    /**
+     * 提供测试用钱包配置存储。
+     *
+     * @return 内存配置存储
+     */
+    @Bean
+    @ConditionalOnMissingBean(WalletConfigStore.class)
+    @Conditional(MissingAdminJdbcCondition.class)
+    public InMemoryWalletConfigStore memoryWalletConfigStore() {
+        return new InMemoryWalletConfigStore();
+    }
+
+    /**
+     * 提供测试用调账单存储。
+     *
+     * @return 内存调账存储
+     */
+    @Bean
+    @ConditionalOnMissingBean(WalletAdjustStore.class)
+    @Conditional(MissingAdminJdbcCondition.class)
+    public InMemoryWalletAdjustStore memoryWalletAdjustStore() {
+        return new InMemoryWalletAdjustStore();
+    }
+
+    /**
+     * 提供测试用异常队列存储。
+     *
+     * @return 内存异常存储
+     */
+    @Bean
+    @ConditionalOnMissingBean(WalletExceptionStore.class)
+    @Conditional(MissingAdminJdbcCondition.class)
+    public InMemoryWalletExceptionStore memoryWalletExceptionStore() {
+        return new InMemoryWalletExceptionStore();
     }
 
     /** 仅在未配置后台库 JDBC 时启用内存存储。 */
