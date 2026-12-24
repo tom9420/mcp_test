@@ -12,6 +12,8 @@ import com.gameapi.user.service.UserLoginAccountStore;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -91,6 +93,26 @@ public final class InMemoryLoginStore implements LoginStore {
         return Optional.ofNullable(oauthIndex.get(oauthKey(provider, providerUserId)));
     }
 
+    /**
+     * 列出该用户已绑定的第三方提供方。不返回平台用户 ID。
+     *
+     * @param userId 用户 ID
+     * @return 提供方列表
+     */
+    @Override
+    public List<OauthProvider> listProviders(long userId) {
+        List<OauthProvider> providers = new ArrayList<>();
+        for (Map.Entry<String, Long> entry : oauthIndex.entrySet()) {
+            if (entry.getValue() != null && entry.getValue() == userId) {
+                OauthProvider provider = providerOf(entry.getKey());
+                if (provider != null) {
+                    providers.add(provider);
+                }
+            }
+        }
+        return List.copyOf(providers);
+    }
+
     @Override
     public synchronized long createOauthAccount(OauthAccountCommandDTO command) {
         Optional<Long> existing = findUserIdByOauth(command.getProvider(), command.getProviderUserId());
@@ -137,5 +159,13 @@ public final class InMemoryLoginStore implements LoginStore {
 
     private static String oauthKey(OauthProvider provider, String providerUserId) {
         return provider.name() + ":" + providerUserId;
+    }
+
+    private static OauthProvider providerOf(String oauthKey) {
+        int split = oauthKey.indexOf(':');
+        if (split <= 0) {
+            return null;
+        }
+        return OauthProvider.fromRaw(oauthKey.substring(0, split));
     }
 }

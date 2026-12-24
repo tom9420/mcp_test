@@ -1,6 +1,6 @@
 # 用户与认证领域地图
 
-- 基线：`main` = `244d46ccfdbf8dccf25fd5836b6dd09f3f71242a`，加上 B1-T07 绑定手机号与登录后弹窗。
+- 基线：`main` = `fb660fff8bab8f025a8055fc80d8d6f76afea51e`，加上本任务个人中心概要与安全状态。
 - 表结构以 `sql/mysql/V1__user.sql`、`sql/mysql/V8__user_register_identity.sql` 与 `sql/mysql/V9__user_login.sql` 为准。
 - 当前 Java 只读写其中一部分表。已建但尚未被业务代码使用的表单独标明。
 
@@ -75,7 +75,7 @@
 |---|---|
 | `PRIMARY KEY` | `(user_id)` |
 
-当前插入只写 `user_id` 与 `updated_at`。没有资料查询或修改接口。
+当前插入只写 `user_id` 与 `updated_at`。个人中心概要按主键读取 `nickname` 与 `avatar_url`。没有改昵称或选头像接口。
 
 ### 2.4 `user_device`
 
@@ -344,14 +344,36 @@
 - 第三方未绑：首页与资金入口都是 `REQUIRED`。
 - 纯只读，可在登录后独立调用。登录接口不新增弹窗字段。
 
-### 3.8 尚未实现的认证能力
+### 3.8 个人中心概要与安全状态
+
+两条接口都需要 C 端 Header 与用户 Bearer Token。用户只从 Token 取。只读，不开户，不写设备表。联系方式复用登录脱敏：手机保留末 4 位，邮箱保留本地部分首字符与域名。不返回完整手机号、完整邮箱、密码、密码哈希、登录名、注册 IP 或第三方平台用户 ID。
+
+#### `GET /api/user/profile/summary`
+
+- 成功 `data`：`userId`、`nickname`、`avatarUrl`、`registerMethod`、`boundMethod`、`emailMasked`、`phoneMasked`、`phoneStatus`、`kycStatus`、`passwordSet`、`vipLevel`、`gcBalance`、`scBalance`、`accountStatus`。
+- `boundMethod` 为当前已绑定方式数组：有手机号则含 `PHONE`，有邮箱则含 `EMAIL`，再加上该用户 `user_oauth_binding` 中的提供方。内部造数且未绑定任何方式时为空数组。
+- `phoneStatus`：有手机号为 `BOUND`，否则 `UNBOUND`。
+- `kycStatus` 只读，KYC 未接入时为 `NONE`。`vipLevel` 只读，VIP 未接入时为 `0`。不实现 KYC/VIP 流程。
+- `gcBalance` / `scBalance` 只返回可用余额。不返回 `lockedScBalance`、`internalFrozenSc` 或 `frozen`。
+- 钱包行不存在或读取失败：500，`WALLET_SUMMARY_FAILED`，不返回零余额，也不返回半截资料。不自动开户。
+- 凭证查询只读 `user_id` 与 `updated_at`，不选出 `password_hash`。有凭证行则 `passwordSet=true`。
+
+#### `GET /api/user/security/status`
+
+- 成功 `data`：`registerMethod`、`boundMethod`、`emailMasked`、`phoneMasked`、`passwordSet`、`lastPasswordUpdate`。
+- 已设密码时 `lastPasswordUpdate` 为 `user_credential.updated_at` 的 UTC+0 ISO-8601；未设密码为 `null`。
+- 不读钱包，不返回余额、KYC、VIP、昵称或头像。
+
+缺 Token、非法 Token、过期 Token 返回 401。缺 C 端 Header 返回 400。
+
+### 3.9 尚未实现的认证能力
 
 下列能力在需求材料中出现过，但当前仓库没有对应 Controller：
 
 - 设置或找回邮箱密码
 - 刷新 Token、吊销 Token
 
-登录注册配置读取已实现，见 3.3。验证码发送与校验已实现，见 3.4。手机号与邮箱注册已实现，见 3.5。四种登录已实现，见 3.6。绑定手机号与登录后弹窗已实现，见 3.7。
+登录注册配置读取已实现，见 3.3。验证码发送与校验已实现，见 3.4。手机号与邮箱注册已实现，见 3.5。四种登录已实现，见 3.6。绑定手机号与登录后弹窗已实现，见 3.7。个人中心概要与安全状态已实现，见 3.8。
 
 ---
 
@@ -413,7 +435,7 @@
 
 | 点 | 当前代码 |
 |---|---|
-| 完整注册登录 | 手机号与邮箱注册、四种登录、绑定手机号与登录后弹窗已实现。现有能力还包括内部造数、内部签发 Token、登录态探测、登录注册配置读取、验证码发送与校验。第一批登录后弹窗固定不弹 KYC。 |
+| 完整注册登录 | 手机号与邮箱注册、四种登录、绑定手机号与登录后弹窗、个人中心概要与安全状态已实现。现有能力还包括内部造数、内部签发 Token、登录态探测、登录注册配置读取、验证码发送与校验。第一批登录后弹窗固定不弹 KYC。 |
 | `user_refresh_token` | 表已建，代码未用。登录成功会写 `user_device`。 |
 | 登录后校验账户冻结/注销 | 登录读取 `user_account.status`，非正常状态返回 `LOGIN_ACCOUNT_DISABLED`。`AccountStatus` 目前只定义 `NORMAL(1)`。 |
 | 内部路径常量时间比较 | 路径已规范化；比较不是常量时间。Token 比较是常量时间。 |

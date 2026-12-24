@@ -12,6 +12,8 @@ import com.gameapi.user.service.PasswordLoginService;
 import com.gameapi.user.service.PhoneBindService;
 import com.gameapi.user.service.PostLoginCheckService;
 import com.gameapi.user.service.UserLoginAccountStore;
+import com.gameapi.user.service.UserProfileQueryService;
+import com.gameapi.user.service.UserProfileQueryStore;
 import com.gameapi.user.service.UserStore;
 import com.gameapi.user.service.VerifyCodeHasher;
 import com.gameapi.user.service.VerifyCodeStore;
@@ -124,5 +126,18 @@ public class LoginServiceConfiguration {
     @Bean
     public PostLoginCheckService postLoginCheckService(UserLoginAccountStore loginAccountStore) {
         return new PostLoginCheckService(loginAccountStore);
+    }
+
+    /**
+     * 提供个人中心资料查询服务。
+     *
+     * @param profileQueryStore 资料存储
+     * @param loginStore 第三方绑定存储
+     * @return 资料查询服务
+     */
+    @Bean
+    public UserProfileQueryService userProfileQueryService(
+            UserProfileQueryStore profileQueryStore, LoginStore loginStore) {
+        return new UserProfileQueryService(profileQueryStore, loginStore);
     }
 }

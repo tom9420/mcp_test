@@ -4,6 +4,7 @@ import com.gameapi.common.enums.ApiCodes;
 import com.gameapi.common.enums.ApiMessages;
 import com.gameapi.common.enums.WalletCurrency;
 import com.gameapi.common.exception.ApiException;
+import com.gameapi.wallet.model.dto.WalletAvailableBalanceDTO;
 import com.gameapi.wallet.model.dto.WalletSnapshot;
 import com.gameapi.wallet.model.dto.WalletSummaryDTO;
 import java.math.BigDecimal;
@@ -40,12 +41,25 @@ public class WalletService {
         try {
             return toSummary(walletStore.load(userId));
         } catch (IllegalStateException ex) {
-            ApiException failed = new ApiException(
-                    ApiCodes.WALLET_SUMMARY_FAILED,
-                    ApiMessages.WALLET_SUMMARY_FAILED.text(),
-                    HttpURLConnection.HTTP_INTERNAL_ERROR);
-            failed.initCause(ex);
-            throw failed;
+            throw summaryFailed(ex);
+        }
+    }
+
+    /**
+     * 读取可用 GC/SC。失败时不得返回零余额，也不返回锁定 SC。
+     *
+     * @param userId 用户 ID
+     * @return 可用余额
+     */
+    public WalletAvailableBalanceDTO availableBalances(long userId) {
+        try {
+            WalletSnapshot snapshot = walletStore.load(userId);
+            return WalletAvailableBalanceDTO.builder()
+                    .gcBalance(formatGc(snapshot.getGcAvailable()))
+                    .scBalance(formatSc(snapshot.getScAvailable()))
+                    .build();
+        } catch (IllegalStateException ex) {
+            throw summaryFailed(ex);
         }
     }
 
@@ -86,6 +100,15 @@ public class WalletService {
         return before.getGcAvailable() != after.getGcAvailable()
                 || before.getScAvailable() != after.getScAvailable()
                 || before.getLockedSc() != after.getLockedSc();
+    }
+
+    private static ApiException summaryFailed(IllegalStateException cause) {
+        ApiException failed = new ApiException(
+                ApiCodes.WALLET_SUMMARY_FAILED,
+                ApiMessages.WALLET_SUMMARY_FAILED.text(),
+                HttpURLConnection.HTTP_INTERNAL_ERROR);
+        failed.initCause(cause);
+        return failed;
     }
 
     /**
