@@ -30,6 +30,8 @@ public class WalletMybatisConfiguration {
     private static final String TABLE_PREFERENCE = WalletPreferenceEntity.TABLE_NAME;
     private static final String TABLE_LEDGER = WalletLedgerEntity.TABLE_NAME;
     private static final String TABLE_IDEMPOTENT = WalletIdempotentEntity.TABLE_NAME;
+    private static final String TABLE_VENDOR_TX = "vendor_tx_order";
+    private static final String TABLE_GAME_SETTLE = "game_settle_order";
 
     /**
      * 创建钱包 SqlSessionFactory。
@@ -68,6 +70,8 @@ public class WalletMybatisConfiguration {
         return TABLE_ACCOUNT.equalsIgnoreCase(tableName)
                 || TABLE_PREFERENCE.equalsIgnoreCase(tableName)
                 || TABLE_LEDGER.equalsIgnoreCase(tableName)
-                || TABLE_IDEMPOTENT.equalsIgnoreCase(tableName);
+                || TABLE_IDEMPOTENT.equalsIgnoreCase(tableName)
+                || TABLE_VENDOR_TX.equalsIgnoreCase(tableName)
+                || TABLE_GAME_SETTLE.equalsIgnoreCase(tableName);
     }
 }
