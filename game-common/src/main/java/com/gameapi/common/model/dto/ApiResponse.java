@@ -1,5 +1,6 @@
 package com.gameapi.common.model.dto;
 
+import com.gameapi.common.enums.ApiCode;
 import com.gameapi.common.enums.ApiCodes;
 import com.gameapi.common.util.UtcTimes;
 import lombok.Getter;
@@ -61,7 +62,7 @@ public final class ApiResponse<T> {
      * @param <T> 业务数据类型
      * @return 失败信封
      */
-    public static <T> ApiResponse<T> error(ApiCodes code, String message) {
+    public static <T> ApiResponse<T> error(ApiCode code, String message) {
         return new ApiResponse<>(code.name(), message, null, UtcTimes.nowIso());
     }
 }

@@ -15,6 +15,7 @@ import com.gameapi.boot.api.support.InMemoryVerifyCodeStore;
 import com.gameapi.common.constant.AuthHeaders;
 import com.gameapi.common.constant.ClientHeaders;
 import com.gameapi.common.enums.ApiCodes;
+import com.gameapi.common.enums.PasswordApiCodes;
 import com.gameapi.user.service.UserStore;
 import com.jayway.jsonpath.JsonPath;
 import java.util.ArrayList;
@@ -155,21 +156,21 @@ class AuthPasswordApiTest {
         String code = sender.lastCode();
         mockMvc.perform(profileSet(token, code, WEAK_SHORT, WEAK_SHORT))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_RULE_INVALID.name()));
+                .andExpect(jsonPath("$.code").value(PasswordApiCodes.PASSWORD_RULE_INVALID.name()));
         mockMvc.perform(profileSet(token, code, PASSWORD, PASSWORD)).andExpect(status().isOk());
         codeStore.reset();
         String verifyToken = issuePasswordToken("EMAIL_PASSWORD_SET", EMAIL, token);
         mockMvc.perform(authSet(EMAIL, verifyToken, WEAK_LETTER, WEAK_LETTER, "profile", token))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_RULE_INVALID.name()));
+                .andExpect(jsonPath("$.code").value(PasswordApiCodes.PASSWORD_RULE_INVALID.name()));
         mockMvc.perform(authSet(EMAIL, verifyToken, WEAK_DIGIT, WEAK_DIGIT, "profile", token))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_RULE_INVALID.name()));
+                .andExpect(jsonPath("$.code").value(PasswordApiCodes.PASSWORD_RULE_INVALID.name()));
         mockMvc.perform(authSet(EMAIL, verifyToken, TOO_LONG, TOO_LONG, "profile", token))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(authSet(EMAIL, verifyToken, NEW_PASSWORD, PASSWORD, "profile", token))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_CONFIRM_MISMATCH.name()));
+                .andExpect(jsonPath("$.code").value(PasswordApiCodes.PASSWORD_CONFIRM_MISMATCH.name()));
         mockMvc.perform(authSet(EMAIL, verifyToken, NEW_PASSWORD, NEW_PASSWORD, "profile", token))
                 .andExpect(status().isOk());
     }
@@ -181,15 +182,15 @@ class AuthPasswordApiTest {
         String setToken = issuePasswordToken("EMAIL_PASSWORD_SET", EMAIL, token);
         mockMvc.perform(authSet(EMAIL, setToken, PASSWORD, PASSWORD, "reset", null))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_TOKEN_INVALID.name()));
+                .andExpect(jsonPath("$.code").value(PasswordApiCodes.PASSWORD_TOKEN_INVALID.name()));
         codeStore.clearCooldown();
         String resetToken = issuePasswordToken("EMAIL_PASSWORD_RESET", EMAIL, null);
         mockMvc.perform(authSet(EMAIL, resetToken, PASSWORD, PASSWORD, "profile", token))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_TOKEN_INVALID.name()));
+                .andExpect(jsonPath("$.code").value(PasswordApiCodes.PASSWORD_TOKEN_INVALID.name()));
         mockMvc.perform(authSet(OTHER_EMAIL, setToken, PASSWORD, PASSWORD, "profile", token))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_EMAIL_MISMATCH.name()));
+                .andExpect(jsonPath("$.code").value(PasswordApiCodes.PASSWORD_EMAIL_MISMATCH.name()));
         mockMvc.perform(authSet(EMAIL, setToken, PASSWORD, PASSWORD, "profile", token))
                 .andExpect(status().isOk());
     }
@@ -200,14 +201,14 @@ class AuthPasswordApiTest {
         ((InMemoryUserStore) userStore).markUnavailable(userIdOf(EMAIL));
         mockMvc.perform(authSet(EMAIL, INVALID_TOKEN, PASSWORD, PASSWORD, "reset", null))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_TOKEN_INVALID.name()));
+                .andExpect(jsonPath("$.code").value(PasswordApiCodes.PASSWORD_TOKEN_INVALID.name()));
         String verifyToken = issuePasswordToken("EMAIL_PASSWORD_RESET", EMAIL, null);
         mockMvc.perform(authSet(EMAIL, verifyToken, PASSWORD, PASSWORD, "reset", null))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(ApiCodes.LOGIN_ACCOUNT_DISABLED.name()));
         mockMvc.perform(authSet(EMAIL, verifyToken, PASSWORD, PASSWORD, "reset", null))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_TOKEN_INVALID.name()));
+                .andExpect(jsonPath("$.code").value(PasswordApiCodes.PASSWORD_TOKEN_INVALID.name()));
     }
 
     @Test
@@ -215,12 +216,12 @@ class AuthPasswordApiTest {
         String verifyToken = issuePasswordToken("EMAIL_PASSWORD_RESET", MISSING_EMAIL, null);
         mockMvc.perform(authSet(MISSING_EMAIL, verifyToken, PASSWORD, PASSWORD, "reset", null))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_TOKEN_INVALID.name()));
+                .andExpect(jsonPath("$.code").value(PasswordApiCodes.PASSWORD_TOKEN_INVALID.name()));
         codeStore.clearCooldown();
         registerEmail(MISSING_EMAIL);
         mockMvc.perform(authSet(MISSING_EMAIL, verifyToken, PASSWORD, PASSWORD, "reset", null))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_TOKEN_INVALID.name()));
+                .andExpect(jsonPath("$.code").value(PasswordApiCodes.PASSWORD_TOKEN_INVALID.name()));
         mockMvc.perform(emailPasswordLogin(MISSING_EMAIL, PASSWORD))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(ApiCodes.LOGIN_PASSWORD_NOT_SET.name()));
@@ -236,7 +237,7 @@ class AuthPasswordApiTest {
         String phoneToken = registerPhone();
         mockMvc.perform(profileSet(phoneToken, "123456", PASSWORD, PASSWORD))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_EMAIL_REQUIRED.name()));
+                .andExpect(jsonPath("$.code").value(PasswordApiCodes.PASSWORD_EMAIL_REQUIRED.name()));
     }
 
     @Test
@@ -247,7 +248,7 @@ class AuthPasswordApiTest {
                 .andExpect(status().isOk());
         mockMvc.perform(authSet(EMAIL, verifyToken, NEW_PASSWORD, NEW_PASSWORD, "profile", token))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_TOKEN_INVALID.name()));
+                .andExpect(jsonPath("$.code").value(PasswordApiCodes.PASSWORD_TOKEN_INVALID.name()));
         mockMvc.perform(profileSet(null, "123456", PASSWORD, PASSWORD)).andExpect(status().isUnauthorized());
         mockMvc.perform(authSet(EMAIL, verifyToken, PASSWORD, PASSWORD, "profile", null))
                 .andExpect(status().isUnauthorized());

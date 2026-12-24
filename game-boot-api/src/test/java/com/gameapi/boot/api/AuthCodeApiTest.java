@@ -16,6 +16,7 @@ import com.gameapi.boot.api.support.InMemoryVerifyCodeStore;
 import com.gameapi.common.constant.AuthHeaders;
 import com.gameapi.common.constant.ClientHeaders;
 import com.gameapi.common.enums.ApiCodes;
+import com.gameapi.common.enums.PasswordApiCodes;
 import com.gameapi.common.util.UtcTimes;
 import com.gameapi.user.service.VerifyCodeWindows;
 import com.jayway.jsonpath.JsonPath;
@@ -216,7 +217,7 @@ class AuthCodeApiTest {
         mockMvc.perform(emailSend("EMAIL_PASSWORD_SET", "other@example.com", DEVICE)
                         .header(AuthHeaders.AUTHORIZATION, AuthHeaders.BEARER_PREFIX + token))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ApiCodes.PASSWORD_EMAIL_MISMATCH.name()));
+                .andExpect(jsonPath("$.code").value(PasswordApiCodes.PASSWORD_EMAIL_MISMATCH.name()));
     }
 
     @Test

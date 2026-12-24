@@ -1,6 +1,6 @@
 package com.gameapi.user.service;
 
-import com.gameapi.common.enums.ApiCodes;
+import com.gameapi.common.enums.PasswordApiCodes;
 import com.gameapi.common.enums.PasswordMessages;
 import com.gameapi.common.exception.ApiException;
 import java.net.HttpURLConnection;
@@ -18,7 +18,7 @@ public final class PasswordSetFaults {
      * @return 400 异常
      */
     public static ApiException ruleInvalid() {
-        return bad(ApiCodes.PASSWORD_RULE_INVALID, PasswordMessages.PASSWORD_RULE_INVALID);
+        return bad(PasswordApiCodes.PASSWORD_RULE_INVALID, PasswordMessages.PASSWORD_RULE_INVALID);
     }
 
     /**
@@ -27,7 +27,7 @@ public final class PasswordSetFaults {
      * @return 400 异常
      */
     public static ApiException confirmMismatch() {
-        return bad(ApiCodes.PASSWORD_CONFIRM_MISMATCH, PasswordMessages.PASSWORD_CONFIRM_MISMATCH);
+        return bad(PasswordApiCodes.PASSWORD_CONFIRM_MISMATCH, PasswordMessages.PASSWORD_CONFIRM_MISMATCH);
     }
 
     /**
@@ -36,7 +36,7 @@ public final class PasswordSetFaults {
      * @return 400 异常
      */
     public static ApiException tokenInvalid() {
-        return bad(ApiCodes.PASSWORD_TOKEN_INVALID, PasswordMessages.PASSWORD_TOKEN_INVALID);
+        return bad(PasswordApiCodes.PASSWORD_TOKEN_INVALID, PasswordMessages.PASSWORD_TOKEN_INVALID);
     }
 
     /**
@@ -45,7 +45,7 @@ public final class PasswordSetFaults {
      * @return 400 异常
      */
     public static ApiException sourceInvalid() {
-        return bad(ApiCodes.PASSWORD_SOURCE_INVALID, PasswordMessages.PASSWORD_SOURCE_INVALID);
+        return bad(PasswordApiCodes.PASSWORD_SOURCE_INVALID, PasswordMessages.PASSWORD_SOURCE_INVALID);
     }
 
     /**
@@ -54,7 +54,7 @@ public final class PasswordSetFaults {
      * @return 400 异常
      */
     public static ApiException emailRequired() {
-        return bad(ApiCodes.PASSWORD_EMAIL_REQUIRED, PasswordMessages.PASSWORD_EMAIL_REQUIRED);
+        return bad(PasswordApiCodes.PASSWORD_EMAIL_REQUIRED, PasswordMessages.PASSWORD_EMAIL_REQUIRED);
     }
 
     /**
@@ -63,7 +63,7 @@ public final class PasswordSetFaults {
      * @return 400 异常
      */
     public static ApiException emailMismatch() {
-        return bad(ApiCodes.PASSWORD_EMAIL_MISMATCH, PasswordMessages.PASSWORD_EMAIL_MISMATCH);
+        return bad(PasswordApiCodes.PASSWORD_EMAIL_MISMATCH, PasswordMessages.PASSWORD_EMAIL_MISMATCH);
     }
 
     /**
@@ -94,7 +94,7 @@ public final class PasswordSetFaults {
         return VerifyCodeFaults.storeUnavailable(cause);
     }
 
-    private static ApiException bad(ApiCodes code, PasswordMessages message) {
+    private static ApiException bad(PasswordApiCodes code, PasswordMessages message) {
         return new ApiException(code, message.text(), HttpURLConnection.HTTP_BAD_REQUEST);
     }
 }
