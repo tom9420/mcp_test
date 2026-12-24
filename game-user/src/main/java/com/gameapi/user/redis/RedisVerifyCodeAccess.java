@@ -42,6 +42,18 @@ public final class RedisVerifyCodeAccess implements VerifyCodeStore {
                     + "return 1",
             Long.class);
 
+    private static final DefaultRedisScript<Long> CONSUME_TOKEN_SCRIPT = new DefaultRedisScript<>(
+            "local scene = redis.call('HGET', KEYS[1], 'scene') "
+                    + "if not scene then return 0 end "
+                    + "if scene ~= ARGV[1] then return 0 end "
+                    + "local target = redis.call('HGET', KEYS[1], 'targetKey') "
+                    + "if target ~= ARGV[2] then return 0 end "
+                    + "local used = redis.call('HGET', KEYS[1], 'used') "
+                    + "if used == 'true' then return 0 end "
+                    + "redis.call('DEL', KEYS[1]) "
+                    + "return 1",
+            Long.class);
+
     private static final DefaultRedisScript<Long> FAIL_SCRIPT = new DefaultRedisScript<>(
             "local current = redis.call('HGET', KEYS[1], 'requestId') "
                     + "if current ~= ARGV[1] then return -1 end "
@@ -149,6 +161,13 @@ public final class RedisVerifyCodeAccess implements VerifyCodeStore {
         redis.opsForHash().put(key, FIELD_TARGET, record.getTargetKey());
         redis.opsForHash().put(key, FIELD_USED, Boolean.toString(record.isUsed()));
         redis.expire(key, Duration.ofSeconds(ttlSeconds));
+    }
+
+    @Override
+    public boolean consumeVerifyToken(String tokenHash, String scene, String targetKey) {
+        Long consumed =
+                redis.execute(CONSUME_TOKEN_SCRIPT, List.of(VerifyCodeKeys.verifyToken(tokenHash)), scene, targetKey);
+        return consumed != null && consumed == 1L;
     }
 
     @Override

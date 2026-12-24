@@ -44,6 +44,8 @@ class RedisVerifyCodeStoreTest {
 
     private static final int CODE_TTL = 2;
 
+    private static final int TOKEN_TTL = 30;
+
     private static final int COOLDOWN_TTL = 2;
 
     private static final int FAIL_LIMIT = 5;
@@ -205,6 +207,68 @@ class RedisVerifyCodeStoreTest {
         });
         assertEquals(1, successes.get());
         assertEquals(1, countStore.readCount(key));
+    }
+
+    @Test
+    void consumeVerifyTokenSucceedsOnlyOnce() {
+        store.saveVerifyToken(
+                "token-once",
+                VerifyTokenRecordDTO.builder()
+                        .scene("PHONE_REGISTER")
+                        .targetKey("1:2025550101")
+                        .used(false)
+                        .build(),
+                TOKEN_TTL);
+        assertTrue(store.consumeVerifyToken("token-once", "PHONE_REGISTER", "1:2025550101"));
+        assertFalse(store.consumeVerifyToken("token-once", "PHONE_REGISTER", "1:2025550101"));
+    }
+
+    @Test
+    void consumeVerifyTokenRejectsSceneOrTargetMismatch() {
+        store.saveVerifyToken(
+                "token-mismatch",
+                VerifyTokenRecordDTO.builder()
+                        .scene("PHONE_REGISTER")
+                        .targetKey("1:2025550101")
+                        .used(false)
+                        .build(),
+                TOKEN_TTL);
+        assertFalse(store.consumeVerifyToken("token-mismatch", "EMAIL_REGISTER", "1:2025550101"));
+        assertFalse(store.consumeVerifyToken("token-mismatch", "PHONE_REGISTER", "1:2025550199"));
+        assertTrue(store.consumeVerifyToken("token-mismatch", "PHONE_REGISTER", "1:2025550101"));
+    }
+
+    @Test
+    void concurrentConsumeVerifyTokenSucceedsOnlyOnce() throws Exception {
+        store.saveVerifyToken(
+                "token-race",
+                VerifyTokenRecordDTO.builder()
+                        .scene("EMAIL_REGISTER")
+                        .targetKey("user@example.com")
+                        .used(false)
+                        .build(),
+                TOKEN_TTL);
+        AtomicInteger successes = new AtomicInteger();
+        runConcurrent(() -> {
+            if (store.consumeVerifyToken("token-race", "EMAIL_REGISTER", "user@example.com")) {
+                successes.incrementAndGet();
+            }
+        });
+        assertEquals(1, successes.get());
+    }
+
+    @Test
+    void expiredVerifyTokenCannotBeConsumed() throws Exception {
+        store.saveVerifyToken(
+                "token-expired",
+                VerifyTokenRecordDTO.builder()
+                        .scene("PHONE_REGISTER")
+                        .targetKey("1:2025550101")
+                        .used(false)
+                        .build(),
+                1);
+        Thread.sleep(Duration.ofSeconds(2).toMillis());
+        assertFalse(store.consumeVerifyToken("token-expired", "PHONE_REGISTER", "1:2025550101"));
     }
 
     @Test

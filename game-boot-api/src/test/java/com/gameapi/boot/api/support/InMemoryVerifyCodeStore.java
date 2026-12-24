@@ -19,6 +19,8 @@ public final class InMemoryVerifyCodeStore implements VerifyCodeStore, VerifyCod
 
     private final Map<String, String> requestIndex = new ConcurrentHashMap<>();
 
+    private final Map<String, VerifyTokenRecordDTO> tokens = new ConcurrentHashMap<>();
+
     private volatile boolean available = true;
 
     /** 标记存储不可用。 */
@@ -31,6 +33,7 @@ public final class InMemoryVerifyCodeStore implements VerifyCodeStore, VerifyCod
         values.clear();
         records.clear();
         requestIndex.clear();
+        tokens.clear();
         available = true;
     }
 
@@ -183,7 +186,30 @@ public final class InMemoryVerifyCodeStore implements VerifyCodeStore, VerifyCod
     @Override
     public void saveVerifyToken(String tokenHash, VerifyTokenRecordDTO record, int ttlSeconds) {
         ping();
-        values.put(VerifyCodeKeys.verifyToken(tokenHash), TimedValue.of(record.getScene(), ttlSeconds));
+        String key = VerifyCodeKeys.verifyToken(tokenHash);
+        tokens.put(key, record);
+        values.put(key, TimedValue.of(record.getScene(), ttlSeconds));
+    }
+
+    @Override
+    public synchronized boolean consumeVerifyToken(String tokenHash, String scene, String targetKey) {
+        ping();
+        String key = VerifyCodeKeys.verifyToken(tokenHash);
+        purge(key);
+        if (!values.containsKey(key)) {
+            tokens.remove(key);
+            return false;
+        }
+        VerifyTokenRecordDTO record = tokens.get(key);
+        if (record == null || record.isUsed()) {
+            return false;
+        }
+        if (!scene.equals(record.getScene()) || !targetKey.equals(record.getTargetKey())) {
+            return false;
+        }
+        tokens.remove(key);
+        values.remove(key);
+        return true;
     }
 
     @Override

@@ -83,6 +83,16 @@ public interface VerifyCodeStore {
     void saveVerifyToken(String tokenHash, VerifyTokenRecordDTO record, int ttlSeconds);
 
     /**
+     * 一次性消费校验令牌。场景与目标必须匹配且尚未使用。
+     *
+     * @param tokenHash 令牌哈希
+     * @param scene 期望场景
+     * @param targetKey 期望规范化目标
+     * @return 本次消费成功时返回 true
+     */
+    boolean consumeVerifyToken(String tokenHash, String scene, String targetKey);
+
+    /**
      * 探测存储是否可用。不可用时抛出运行时异常。
      */
     void ping();

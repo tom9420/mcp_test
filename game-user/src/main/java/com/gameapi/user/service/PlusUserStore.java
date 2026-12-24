@@ -2,9 +2,12 @@ package com.gameapi.user.service;
 
 import com.gameapi.common.enums.AccountStatus;
 import com.gameapi.common.util.UtcTimes;
+import com.gameapi.user.constant.RegisterLimits;
+import com.gameapi.user.enums.RegisterMethod;
 import com.gameapi.user.mapper.UserAccountMapper;
 import com.gameapi.user.mapper.UserCredentialMapper;
 import com.gameapi.user.mapper.UserProfileMapper;
+import com.gameapi.user.model.dto.RegisteredAccountCommandDTO;
 import com.gameapi.user.model.dto.UserRecord;
 import com.gameapi.user.model.entity.UserAccountEntity;
 import com.gameapi.user.model.entity.UserCredentialEntity;
@@ -12,6 +15,7 @@ import com.gameapi.user.model.entity.UserProfileEntity;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** 通过 MyBatis-Plus 持久化用户。注册只写用户库。 */
@@ -67,6 +71,21 @@ public final class PlusUserStore implements UserStore {
     }
 
     /**
+     * 公开注册创建用户。不写密码凭证。
+     *
+     * @param command 注册身份
+     * @return 用户记录
+     */
+    @Override
+    public UserRecord createRegistered(RegisteredAccountCommandDTO command) {
+        try {
+            return transactionTemplate.execute(status -> insertRegistered(command));
+        } catch (DuplicateKeyException ex) {
+            throw duplicateIdentity(command, ex);
+        }
+    }
+
+    /**
      * 按 ID 查找用户。
      *
      * @param userId 用户 ID
@@ -102,6 +121,7 @@ public final class PlusUserStore implements UserStore {
         UserAccountEntity account = new UserAccountEntity();
         account.setUserId(userId);
         account.setLoginName(loginName);
+        account.setRegisterMethod(RegisterMethod.INTERNAL.name());
         account.setStatus(AccountStatus.NORMAL.code());
         account.setCreatedAt(now);
         account.setUpdatedAt(now);
@@ -121,5 +141,44 @@ public final class PlusUserStore implements UserStore {
             credentialMapper.insert(credential);
         }
         return new UserRecord(userId, loginName, AccountStatus.NORMAL.code());
+    }
+
+    private UserRecord insertRegistered(RegisteredAccountCommandDTO command) {
+        long userId = idGenerator.nextId();
+        String loginName = RegisterLimits.PUBLIC_LOGIN_PREFIX + userId;
+        LocalDateTime now = LocalDateTime.ofInstant(UtcTimes.now(), ZoneOffset.UTC);
+        UserAccountEntity account = new UserAccountEntity();
+        account.setUserId(userId);
+        account.setLoginName(loginName);
+        account.setCountryCode(blankToNull(command.getCountryCode()));
+        account.setPhone(blankToNull(command.getPhone()));
+        account.setEmail(blankToNull(command.getEmail()));
+        account.setRegisterMethod(command.methodName());
+        account.setAgreementVersion(blankToNull(command.getAgreementVersion()));
+        account.setRegisterIp(blankToNull(command.getRegisterIp()));
+        account.setStatus(AccountStatus.NORMAL.code());
+        account.setCreatedAt(now);
+        account.setUpdatedAt(now);
+        accountMapper.insert(account);
+
+        UserProfileEntity profile = new UserProfileEntity();
+        profile.setUserId(userId);
+        profile.setUpdatedAt(now);
+        profileMapper.insert(profile);
+        return new UserRecord(userId, loginName, AccountStatus.NORMAL.code());
+    }
+
+    private static RuntimeException duplicateIdentity(
+            RegisteredAccountCommandDTO command, DuplicateKeyException cause) {
+        RuntimeException mapped = command.phoneMethod() ? RegisterFaults.phoneExists() : RegisterFaults.emailExists();
+        mapped.initCause(cause);
+        return mapped;
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 }

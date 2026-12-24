@@ -50,6 +50,18 @@ public enum ApiCodes {
     CODE_SEND_FAILED,
     /** 验证码存储不可用。 */
     CODE_STORE_UNAVAILABLE,
+    /** 注册请求携带了密码。 */
+    REGISTER_PASSWORD_FORBIDDEN,
+    /** 未勾选注册协议。 */
+    REGISTER_AGREEMENT_REQUIRED,
+    /** 协议版本不是当前已发布版本。 */
+    REGISTER_AGREEMENT_MISMATCH,
+    /** 注册校验令牌无效、过期、已使用或场景目标不匹配。 */
+    REGISTER_TOKEN_INVALID,
+    /** 手机号已注册。 */
+    PHONE_EXISTS,
+    /** 邮箱已注册。 */
+    EMAIL_EXISTS,
     /** 未预期内部错误。 */
     INTERNAL_ERROR
 }
