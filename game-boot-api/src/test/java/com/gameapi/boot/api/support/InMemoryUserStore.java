@@ -9,6 +9,8 @@ import com.gameapi.user.enums.RegisterMethod;
 import com.gameapi.user.model.dto.LoginAccountDTO;
 import com.gameapi.user.model.dto.RegisteredAccountCommandDTO;
 import com.gameapi.user.model.dto.UserRecord;
+import com.gameapi.user.service.BindFaults;
+import com.gameapi.user.service.LoginFaults;
 import com.gameapi.user.service.RegisterFaults;
 import com.gameapi.user.service.UserLoginAccountStore;
 import com.gameapi.user.service.UserStore;
@@ -64,6 +66,7 @@ public final class InMemoryUserStore implements UserStore, UserLoginAccountStore
                 LoginAccountDTO.builder()
                         .userId(userId)
                         .status(AccountStatus.NORMAL.code())
+                        .registerMethod(RegisterMethod.INTERNAL.name())
                         .build());
         if (passwordHash != null) {
             hashes.put(userId, passwordHash);
@@ -105,6 +108,7 @@ public final class InMemoryUserStore implements UserStore, UserLoginAccountStore
                             .status(AccountStatus.NORMAL.code())
                             .countryCode(command.getCountryCode())
                             .phone(command.getPhone())
+                            .registerMethod(RegisterMethod.PHONE.name())
                             .build());
         } else {
             emailIndex.put(command.getEmail(), userId);
@@ -114,6 +118,7 @@ public final class InMemoryUserStore implements UserStore, UserLoginAccountStore
                             .userId(userId)
                             .status(AccountStatus.NORMAL.code())
                             .email(command.getEmail())
+                            .registerMethod(RegisterMethod.EMAIL.name())
                             .build());
         }
         return record;
@@ -176,6 +181,7 @@ public final class InMemoryUserStore implements UserStore, UserLoginAccountStore
                 LoginAccountDTO.builder()
                         .userId(userId)
                         .status(AccountStatus.NORMAL.code())
+                        .registerMethod(RegisterMethod.OAUTH.name())
                         .build());
         return record;
     }
@@ -183,5 +189,31 @@ public final class InMemoryUserStore implements UserStore, UserLoginAccountStore
     @Override
     public void savePasswordHash(long userId, String passwordHash) {
         hashes.put(userId, passwordHash);
+    }
+
+    @Override
+    public synchronized void bindPhone(long userId, String countryCode, String phone) {
+        LoginAccountDTO current = identities.get(userId);
+        if (current == null) {
+            throw LoginFaults.accountNotFound();
+        }
+        if (current.getPhone() != null && !current.getPhone().isBlank()) {
+            throw BindFaults.alreadyBound();
+        }
+        String phoneKey = countryCode + ":" + phone;
+        Long existing = phoneIndex.putIfAbsent(phoneKey, userId);
+        if (existing != null && existing != userId) {
+            throw RegisterFaults.phoneExists();
+        }
+        identities.put(
+                userId,
+                LoginAccountDTO.builder()
+                        .userId(current.getUserId())
+                        .status(current.getStatus())
+                        .countryCode(countryCode)
+                        .phone(phone)
+                        .email(current.getEmail())
+                        .registerMethod(current.getRegisterMethod())
+                        .build());
     }
 }

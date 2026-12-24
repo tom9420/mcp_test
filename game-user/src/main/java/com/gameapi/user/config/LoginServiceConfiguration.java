@@ -9,6 +9,8 @@ import com.gameapi.user.service.OauthIdentityVerifier;
 import com.gameapi.user.service.OauthLoginService;
 import com.gameapi.user.service.PasswordHasher;
 import com.gameapi.user.service.PasswordLoginService;
+import com.gameapi.user.service.PhoneBindService;
+import com.gameapi.user.service.PostLoginCheckService;
 import com.gameapi.user.service.UserLoginAccountStore;
 import com.gameapi.user.service.UserStore;
 import com.gameapi.user.service.VerifyCodeHasher;
@@ -95,5 +97,32 @@ public class LoginServiceConfiguration {
             VerifyCodeHasher verifyCodeHasher) {
         return new OauthLoginService(
                 loginStore, oauthIdentityVerifier, loginSessionService, oauthAuthCodeStore, verifyCodeHasher);
+    }
+
+    /**
+     * 提供绑定手机号服务。
+     *
+     * @param loginAccountStore 登录身份存储
+     * @param verifyCodeStore 验证码存储
+     * @param verifyCodeHasher 令牌哈希器
+     * @return 绑定服务
+     */
+    @Bean
+    public PhoneBindService phoneBindService(
+            UserLoginAccountStore loginAccountStore,
+            VerifyCodeStore verifyCodeStore,
+            VerifyCodeHasher verifyCodeHasher) {
+        return new PhoneBindService(loginAccountStore, verifyCodeStore, verifyCodeHasher);
+    }
+
+    /**
+     * 提供登录后弹窗判断服务。
+     *
+     * @param loginAccountStore 登录身份存储
+     * @return 弹窗判断服务
+     */
+    @Bean
+    public PostLoginCheckService postLoginCheckService(UserLoginAccountStore loginAccountStore) {
+        return new PostLoginCheckService(loginAccountStore);
     }
 }

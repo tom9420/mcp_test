@@ -26,6 +26,7 @@ public final class PlusUserLoginAccountStore implements UserLoginAccountStore {
     private final UserCredentialMapper credentialMapper;
     private final TransactionTemplate transactionTemplate;
     private final SnowflakeIdGenerator idGenerator;
+    private final PlusPhoneBindWriter phoneBindWriter;
 
     /**
      * 构造登录身份存储。
@@ -47,6 +48,7 @@ public final class PlusUserLoginAccountStore implements UserLoginAccountStore {
         this.credentialMapper = credentialMapper;
         this.transactionTemplate = transactionTemplate;
         this.idGenerator = idGenerator;
+        this.phoneBindWriter = new PlusPhoneBindWriter(accountMapper, transactionTemplate);
     }
 
     /**
@@ -112,6 +114,18 @@ public final class PlusUserLoginAccountStore implements UserLoginAccountStore {
         transactionTemplate.executeWithoutResult(status -> upsertCredential(userId, passwordHash));
     }
 
+    /**
+     * 首次绑定手机号。已绑定或号码被占用时失败。
+     *
+     * @param userId 用户 ID
+     * @param countryCode 规范化国家码
+     * @param phone 规范化手机号
+     */
+    @Override
+    public void bindPhone(long userId, String countryCode, String phone) {
+        phoneBindWriter.bindPhone(userId, countryCode, phone);
+    }
+
     private UserRecord insertOauthAccount() {
         long userId = idGenerator.nextId();
         String loginName = RegisterLimits.PUBLIC_LOGIN_PREFIX + userId;
@@ -157,7 +171,8 @@ public final class PlusUserLoginAccountStore implements UserLoginAccountStore {
                 UserAccountEntity::getStatus,
                 UserAccountEntity::getCountryCode,
                 UserAccountEntity::getPhone,
-                UserAccountEntity::getEmail);
+                UserAccountEntity::getEmail,
+                UserAccountEntity::getRegisterMethod);
         return query;
     }
 
@@ -168,6 +183,7 @@ public final class PlusUserLoginAccountStore implements UserLoginAccountStore {
                 .countryCode(row.getCountryCode())
                 .phone(row.getPhone())
                 .email(row.getEmail())
+                .registerMethod(row.getRegisterMethod())
                 .build();
     }
 }

@@ -46,4 +46,13 @@ public interface UserLoginAccountStore {
      * @param passwordHash 密码哈希
      */
     void savePasswordHash(long userId, String passwordHash);
+
+    /**
+     * 首次绑定手机号。已绑定或号码被占用时失败。
+     *
+     * @param userId 用户 ID
+     * @param countryCode 规范化国家码
+     * @param phone 规范化手机号
+     */
+    void bindPhone(long userId, String countryCode, String phone);
 }

@@ -22,4 +22,7 @@ public class LoginAccountDTO {
 
     /** 小写邮箱，可空。 */
     private final String email;
+
+    /** 注册方式，可空。 */
+    private final String registerMethod;
 }

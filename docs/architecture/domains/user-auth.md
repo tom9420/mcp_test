@@ -1,6 +1,6 @@
 # 用户与认证领域地图
 
-- 基线：`main` = `77db0fb9c63ea12bddaeccc7e0157c905fb25937`，加上 B1-T05 公开注册与本任务登录实现。
+- 基线：`main` = `244d46ccfdbf8dccf25fd5836b6dd09f3f71242a`，加上 B1-T07 绑定手机号与登录后弹窗。
 - 表结构以 `sql/mysql/V1__user.sql`、`sql/mysql/V8__user_register_identity.sql` 与 `sql/mysql/V9__user_login.sql` 为准。
 - 当前 Java 只读写其中一部分表。已建但尚未被业务代码使用的表单独标明。
 
@@ -318,15 +318,40 @@
 
 `verifyToken` 一旦消费成功，即使随后发现账号不存在，令牌也不恢复。
 
-### 3.7 尚未实现的认证能力
+### 3.7 绑定手机号与登录后弹窗
+
+两条接口都需要 C 端 Header 与用户 Bearer Token。第一批固定不弹 KYC，不实现 KYC 模块。
+
+#### `POST /api/auth/phone/bind`
+
+- 请求：`phone`、`countryCode`、`verifyToken`、`returnUrl`。
+- 成功 `data`：`bindPhoneStatus=BOUND`、`returnUrl`。
+- 消费 `PHONE_BIND` 且目标等于规范化 `countryCode:phone` 的令牌。`PHONE_REGISTER`、`PHONE_LOGIN` 令牌不能用于绑定。
+- 当前账号已有手机号：409，`PHONE_ALREADY_BOUND`。本接口只做首次绑定。
+- 规范化手机号已被其他账号占用：409，`PHONE_EXISTS`。占用由已有 `uk_country_phone` 裁决。
+- 写入当前账号 `country_code`、`phone`。不改 `register_method`，不签发新 Token，不开钱包。
+- 绑定成功后，该手机号可用于 `POST /api/auth/login/phone` 登录该账号。
+- `returnUrl` 可选。服务端不请求该地址。非空时只接受以 `/` 开头且不以 `//` 开头的相对路径，最长 512。未传返回空串。
+- 更新前按主键 `SELECT ... FOR UPDATE`，更新条件带 `phone IS NULL`。
+
+#### `GET /api/auth/post-login/check`
+
+- Query：`entrySource`，接受 `HOME`、`RECHARGE`、`WITHDRAW`、`REDEEM`。
+- 成功 `data`：`kycPopup`、`kycUrl`、`bindPhonePrompt`、`bindRequiredLevel`。
+- `kycPopup` 固定 `false`，`kycUrl` 固定空串。
+- 已绑定手机：`bindPhonePrompt=false`，`bindRequiredLevel=NONE`。
+- 邮箱或内部账号未绑：首页 `OPTIONAL`，资金入口 `REQUIRED`。
+- 第三方未绑：首页与资金入口都是 `REQUIRED`。
+- 纯只读，可在登录后独立调用。登录接口不新增弹窗字段。
+
+### 3.8 尚未实现的认证能力
 
 下列能力在需求材料中出现过，但当前仓库没有对应 Controller：
 
-- 绑定手机号
 - 设置或找回邮箱密码
 - 刷新 Token、吊销 Token
 
-登录注册配置读取已实现，见 3.3。验证码发送与校验已实现，见 3.4。手机号与邮箱注册已实现，见 3.5。四种登录已实现，见 3.6。
+登录注册配置读取已实现，见 3.3。验证码发送与校验已实现，见 3.4。手机号与邮箱注册已实现，见 3.5。四种登录已实现，见 3.6。绑定手机号与登录后弹窗已实现，见 3.7。
 
 ---
 
@@ -388,7 +413,7 @@
 
 | 点 | 当前代码 |
 |---|---|
-| 完整注册登录 | 手机号与邮箱注册、四种登录已实现。现有能力还包括内部造数、内部签发 Token、登录态探测、登录注册配置读取、验证码发送与校验。 |
+| 完整注册登录 | 手机号与邮箱注册、四种登录、绑定手机号与登录后弹窗已实现。现有能力还包括内部造数、内部签发 Token、登录态探测、登录注册配置读取、验证码发送与校验。第一批登录后弹窗固定不弹 KYC。 |
 | `user_refresh_token` | 表已建，代码未用。登录成功会写 `user_device`。 |
 | 登录后校验账户冻结/注销 | 登录读取 `user_account.status`，非正常状态返回 `LOGIN_ACCOUNT_DISABLED`。`AccountStatus` 目前只定义 `NORMAL(1)`。 |
 | 内部路径常量时间比较 | 路径已规范化；比较不是常量时间。Token 比较是常量时间。 |
