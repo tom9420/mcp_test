@@ -1,6 +1,6 @@
 # 系统地图
 
-- 基线：`main` = `80f36fe30ad8ca1ddf35e35204265c6c6da3d996`，加上本任务设置/找回邮箱密码实现。
+- 基线：`main` = `6ef8149cf147ff8219a180c4248dc2990f3d17a2`，加上本任务用户侧银行卡查询、首次绑定与更换申请。
 - 模块、依赖、分片与不变量均按当前 Maven 模块、源码与 SQL 记录。
 - 需求与实现差异见 [system-requirements.md](system-requirements.md)。
 
@@ -10,7 +10,7 @@
 
 | 领域 | 文档 | 当前范围 |
 |---|---|---|
-| 用户与认证 | [domains/user-auth.md](domains/user-auth.md) | 用户库表、内部造数、Token 签发与校验、C 端登录态探测、登录注册配置读取、验证码发送与校验、手机号与邮箱注册、四种登录与第三方登录、绑定手机号与登录后弹窗、个人中心概要与安全状态、设置或找回邮箱密码。 |
+| 用户与认证 | [domains/user-auth.md](domains/user-auth.md) | 用户库表、内部造数、Token 签发与校验、C 端登录态探测、登录注册配置读取、验证码发送与校验、手机号与邮箱注册、四种登录与第三方登录、绑定手机号与登录后弹窗、个人中心概要与安全状态、设置或找回邮箱密码、用户侧银行卡查询、首次绑定与更换申请。 |
 | 管理后台登录与 RBAC | [domains/admin-rbac.md](domains/admin-rbac.md) | `config_db` 后台操作员、角色、权限、审计、登录注册配置表，以及密码登录、JWT、角色权限保存、配置发布。 |
 | 钱包与流水 | [domains/wallet-ledger.md](domains/wallet-ledger.md) | `wallet_xx` 账户、偏好、幂等、流水，以及开户、摘要、切币种、内部四条资金接口。 |
 
@@ -24,7 +24,7 @@
 |---|---|---|
 | `game-common` | 公共常量、错误码、统一 JSON 信封、UTC 时间、路径规范化。 | 无内部模块依赖。`pom.xml` 只有 Lombok 与测试依赖。 |
 | `game-shard` | 用户库与钱包库数据源、Hikari 池、逻辑分片、物理路由、禁止 `USE`/`setCatalog` 的连接包装。 | `game-common`，以及 JDBC / MySQL 驱动。 |
-| `game-user` | 用户创建、公开注册、四种登录、绑定手机号、个人中心资料只读查询、设置或找回邮箱密码、Argon2id 密码哈希、HMAC 访问 Token、验证码发送与校验。 | `game-common`、`game-shard`、MyBatis-Plus、BouncyCastle、Redis。 |
+| `game-user` | 用户创建、公开注册、四种登录、绑定手机号、个人中心资料只读查询、设置或找回邮箱密码、用户侧银行卡查询与绑定、Argon2id 密码哈希、HMAC 访问 Token、验证码发送与校验。 | `game-common`、`game-shard`、MyBatis-Plus、BouncyCastle、Redis。 |
 | `game-admin` | 后台操作员登录、HS256 JWT、七角色 RBAC、角色权限保存与审计写入、登录注册配置读取与发布。 | `game-common`、`game-user`、MyBatis-Plus。 |
 | `game-wallet` | 开户、摘要、切币种、内部入账/扣减/冻结/释放。 | `game-common`、`game-shard`、MyBatis-Plus。 |
 | `game-vendor` | 骨架。`package-info` 写明仅保留 Maven 模块。 | `game-common`、`game-shard`。 |
@@ -105,7 +105,7 @@ game-common
 
 | 库 | 内容 | 分片 |
 |---|---|---|
-| `user_db` | `user_account`、`user_credential`、`user_profile`、`user_device`、`user_oauth_binding`、`user_password_lock`、`user_refresh_token` | 不分片。独立用户库。 |
+| `user_db` | `user_account`、`user_credential`、`user_profile`、`user_device`、`user_oauth_binding`、`user_password_lock`、`user_refresh_token`、`user_bank_card`、`user_bank_card_replace` | 不分片。独立用户库。 |
 | `config_db` | `shard_route`、`auth_config`、配置类表，以及后台 `admin_*` 表 | 不分片。与用户库同机初始化。 |
 | `wallet_00` … `wallet_63` | 每个逻辑库一套钱包表 | 按 `user_id` 分片。 |
 
@@ -177,6 +177,9 @@ game-common
 | `GET` | `/api/user/security/status` | C 端 Header + Bearer Token |
 | `POST` | `/api/auth/password/email/set` | C 端 Header；`source=profile` 另需用户 Token |
 | `POST` | `/api/user/security/password/set` | C 端 Header + Bearer Token |
+| `GET` | `/api/redeem/bank-card` | C 端 Header + Bearer Token |
+| `POST` | `/api/redeem/bank-card/bind` | C 端 Header + Bearer Token |
+| `POST` | `/api/redeem/bank-card/replace-request` | C 端 Header + Bearer Token |
 | `GET` | `/api/wallet/summary` | C 端 Header + Bearer Token |
 | `POST` | `/api/wallet/switch-currency` | C 端 Header + Bearer Token |
 | `POST` | `/internal/users` | `X-Internal-Token` |
@@ -192,4 +195,4 @@ game-common
 | `POST` | `/admin/permission/role/save` | 后台 JWT + 超管 + `permission.role.save` |
 | `POST` | `/admin/auth/config/save` | 后台 JWT + `auth.config.save` |
 
-无缝钱包回调、C 端资金历史、Redeem 建单与审核尚未实现。后台用户查询、调账、提现审核、审计查询也不在本轮。登录注册配置读取与后台发布已实现。验证码发送与校验已实现，热状态在 Redis。手机号与邮箱注册已实现。四种登录与第三方登录已实现。绑定手机号与登录后弹窗已实现。第一批登录后弹窗固定不弹 KYC。个人中心概要与安全状态已实现。设置或找回邮箱密码已实现。
+无缝钱包回调、C 端资金历史、Redeem 建单与审核尚未实现。后台用户查询、调账、提现审核、银行卡更换审核、审计查询也不在本轮。登录注册配置读取与后台发布已实现。验证码发送与校验已实现，热状态在 Redis。手机号与邮箱注册已实现。四种登录与第三方登录已实现。绑定手机号与登录后弹窗已实现。第一批登录后弹窗固定不弹 KYC。个人中心概要与安全状态已实现。设置或找回邮箱密码已实现。用户侧银行卡查询、首次绑定与更换申请已实现。

@@ -1,8 +1,9 @@
 # 钱包与流水领域地图
 
-- 基线：`main` = `fb660fff8bab8f025a8055fc80d8d6f76afea51e`，加上本任务个人中心概要只读可用余额。
+- 基线：`main` = `6ef8149cf147ff8219a180c4248dc2990f3d17a2`，加上本任务注明绑卡资料不在钱包库。
 - 逻辑库表以 `sql/mysql/V3__wallet_logical.sql`、`V4__wallet_preference.sql` 为准。`reason` 列在当前 V3 中已存在；已有库可用 `V5__wallet_idempotent_reason.sql` 追加。
 - 当前资金业务只读写 `wallet_account`、`wallet_preference`、`wallet_idempotent`、`wallet_ledger`。V3 中其余表已建，但当前 Java 不访问。
+- 用户银行卡绑定资料在 `user_db` 的 `user_bank_card` 与 `user_bank_card_replace`，不写入 `wallet_xx`。本任务不改资金表、余额或流水。
 
 ---
 
