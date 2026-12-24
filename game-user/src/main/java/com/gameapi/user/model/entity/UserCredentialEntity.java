@@ -25,4 +25,13 @@ public class UserCredentialEntity {
 
     /** 更新时间。 */
     private LocalDateTime updatedAt;
+
+    /**
+     * 返回凭证最近写入时间，供个人中心只读查询。
+     *
+     * @return 更新时间，可空
+     */
+    public LocalDateTime passwordChangedAt() {
+        return updatedAt;
+    }
 }

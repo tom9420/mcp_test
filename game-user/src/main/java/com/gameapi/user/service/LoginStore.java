@@ -4,6 +4,7 @@ import com.gameapi.user.enums.OauthProvider;
 import com.gameapi.user.model.dto.DeviceLoginCommandDTO;
 import com.gameapi.user.model.dto.OauthAccountCommandDTO;
 import com.gameapi.user.model.dto.PasswordLockRecordDTO;
+import java.util.List;
 import java.util.Optional;
 
 /** 登录绑定、密码锁定与设备写入。生产使用用户 MySQL 库。 */
@@ -17,6 +18,14 @@ public interface LoginStore {
      * @return 用户 ID
      */
     Optional<Long> findUserIdByOauth(OauthProvider provider, String providerUserId);
+
+    /**
+     * 列出该用户已绑定的第三方提供方。不返回平台用户 ID。
+     *
+     * @param userId 用户 ID
+     * @return 提供方列表
+     */
+    List<OauthProvider> listProviders(long userId);
 
     /**
      * 第三方首次登录：同一事务创建账号并写入绑定。并发冲突后回读已有绑定。

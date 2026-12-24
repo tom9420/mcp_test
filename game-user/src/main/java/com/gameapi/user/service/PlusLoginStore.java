@@ -7,6 +7,7 @@ import com.gameapi.user.login.mapper.UserPasswordLockMapper;
 import com.gameapi.user.model.dto.DeviceLoginCommandDTO;
 import com.gameapi.user.model.dto.OauthAccountCommandDTO;
 import com.gameapi.user.model.dto.PasswordLockRecordDTO;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -47,6 +48,17 @@ public final class PlusLoginStore implements LoginStore {
     @Override
     public Optional<Long> findUserIdByOauth(OauthProvider provider, String providerUserId) {
         return oauthAccess.findUserId(provider, providerUserId);
+    }
+
+    /**
+     * 列出该用户已绑定的第三方提供方。不返回平台用户 ID。
+     *
+     * @param userId 用户 ID
+     * @return 提供方列表
+     */
+    @Override
+    public List<OauthProvider> listProviders(long userId) {
+        return oauthAccess.listProviders(userId);
     }
 
     /**

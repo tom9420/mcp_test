@@ -1,6 +1,6 @@
 # 钱包与流水领域地图
 
-- 基线：`main` = `8b25800931c96106feaee050070fe9d11d68e9ef`（含 PR #5 / B1-T11）。
+- 基线：`main` = `fb660fff8bab8f025a8055fc80d8d6f76afea51e`，加上本任务个人中心概要只读可用余额。
 - 逻辑库表以 `sql/mysql/V3__wallet_logical.sql`、`V4__wallet_preference.sql` 为准。`reason` 列在当前 V3 中已存在；已有库可用 `V5__wallet_idempotent_reason.sql` 追加。
 - 当前资金业务只读写 `wallet_account`、`wallet_preference`、`wallet_idempotent`、`wallet_ledger`。V3 中其余表已建，但当前 Java 不访问。
 
@@ -165,6 +165,7 @@ release 行的 `result_code` 保存 `hold_id`，因此该汇总按用户、方�
 - 鉴权：C 端 Header + Bearer Token
 - 不自动开户。账户不存在时当前返回 500，`code = WALLET_SUMMARY_FAILED`，失败响应不带零余额。资金四条接口在账户不存在时才返回 404。
 - `kycStatus` 当前固定返回 `NONE`。KYC 模块未实现。
+- 本接口仍返回 `lockedScBalance`。个人中心 `GET /api/user/profile/summary` 只读可用 GC/SC，不返回锁定 SC。
 
 #### `POST /api/wallet/switch-currency`
 

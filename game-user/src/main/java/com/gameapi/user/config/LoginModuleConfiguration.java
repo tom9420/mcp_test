@@ -13,8 +13,10 @@ import com.gameapi.user.service.LoginStore;
 import com.gameapi.user.service.OauthIdentityVerifier;
 import com.gameapi.user.service.PlusLoginStore;
 import com.gameapi.user.service.PlusUserLoginAccountStore;
+import com.gameapi.user.service.PlusUserProfileQueryStore;
 import com.gameapi.user.service.SnowflakeIdGenerator;
 import com.gameapi.user.service.UserLoginAccountStore;
+import com.gameapi.user.service.UserProfileQueryStore;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -46,6 +48,21 @@ public class LoginModuleConfiguration {
             SnowflakeIdGenerator snowflakeIdGenerator) {
         return new PlusUserLoginAccountStore(
                 accountMapper, profileMapper, credentialMapper, userTransactionTemplate, snowflakeIdGenerator);
+    }
+
+    /**
+     * 在用户库数据源存在时创建个人中心资料查询存储。
+     *
+     * @param accountMapper 账户 Mapper
+     * @param profileMapper 资料 Mapper
+     * @param credentialMapper 凭证 Mapper
+     * @return 资料查询存储
+     */
+    @Bean
+    @ConditionalOnProperty(prefix = UserDataSourceProperties.PREFIX, name = "jdbc-url")
+    public UserProfileQueryStore userProfileQueryStore(
+            UserAccountMapper accountMapper, UserProfileMapper profileMapper, UserCredentialMapper credentialMapper) {
+        return new PlusUserProfileQueryStore(accountMapper, profileMapper, credentialMapper);
     }
 
     /**

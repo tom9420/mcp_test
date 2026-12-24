@@ -9,6 +9,8 @@ import com.gameapi.user.model.dto.UserRecord;
 import com.gameapi.user.model.entity.UserOauthBindingEntity;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -42,6 +44,20 @@ final class PlusOauthBindingAccess {
             return Optional.empty();
         }
         return Optional.of(row.getUserId());
+    }
+
+    List<OauthProvider> listProviders(long userId) {
+        LambdaQueryWrapper<UserOauthBindingEntity> query = new LambdaQueryWrapper<>();
+        query.select(UserOauthBindingEntity::getProvider).eq(UserOauthBindingEntity::getUserId, userId);
+        List<UserOauthBindingEntity> rows = oauthMapper.selectList(query);
+        List<OauthProvider> providers = new ArrayList<>(rows.size());
+        for (UserOauthBindingEntity row : rows) {
+            OauthProvider provider = OauthProvider.fromRaw(row.getProvider());
+            if (provider != null) {
+                providers.add(provider);
+            }
+        }
+        return List.copyOf(providers);
     }
 
     long createAccount(OauthAccountCommandDTO command) {
