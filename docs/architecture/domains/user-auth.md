@@ -1,6 +1,6 @@
 # 用户与认证领域地图
 
-- 基线：`main` = `fb660fff8bab8f025a8055fc80d8d6f76afea51e`，加上本任务个人中心概要与安全状态。
+- 基线：`main` = `80f36fe30ad8ca1ddf35e35204265c6c6da3d996`，加上本任务设置/找回邮箱密码实现。
 - 表结构以 `sql/mysql/V1__user.sql`、`sql/mysql/V8__user_register_identity.sql` 与 `sql/mysql/V9__user_login.sql` 为准。
 - 当前 Java 只读写其中一部分表。已建但尚未被业务代码使用的表单独标明。
 
@@ -232,7 +232,8 @@
 - 成功 `data`：`codeRequestId`、`cooldownSeconds`。不返回验证码。
 - `scene`：`PHONE_REGISTER`、`PHONE_LOGIN`、`PHONE_BIND`、`EMAIL_REGISTER`、`EMAIL_LOGIN`、`EMAIL_PASSWORD_SET`、`EMAIL_PASSWORD_RESET`。
 - `EMAIL_PASSWORD_SET` 与 `PHONE_BIND` 必须带用户 Bearer Token，未登录 401。其余场景不要求登录。
-- 不查询账号是否存在。
+- `EMAIL_PASSWORD_SET` 的规范化目标必须等于当前登录账号已绑定邮箱，否则 400，`PASSWORD_EMAIL_MISMATCH`。无邮箱账号返回 400，`PASSWORD_EMAIL_REQUIRED`。
+- 除上述设密发码外，不查询账号是否存在。
 - 对应注册 / 登录开关关闭时拒绝。
 - 冷却期内拒绝重发。只有发送成功才计账号小时、账号日、IP 小时、设备小时。发送失败回滚预占计数。设备维度使用 `X-Device-Id`。
 - IP 默认取直连地址。仅当直连地址属于 `game.auth.trusted-proxies`（精确 IP 或 CIDR）时才解析 `X-Forwarded-For`，并从右向左取第一个非可信代理的合法 IP。
@@ -366,14 +367,34 @@
 
 缺 Token、非法 Token、过期 Token 返回 401。缺 C 端 Header 返回 400。
 
-### 3.9 尚未实现的认证能力
+### 3.9 设置或找回邮箱密码
+
+两条接口都需要 C 端 Header。密码规则读取已发布 `passwordMinLength`、`passwordMaxLength`、`passwordRequireLetterAndDigit`。确认密码必须一致。通过后写入 Argon2id 哈希，并调用 `LoginStore.clearPasswordLock`。不签发新 Token，不开钱包。
+
+#### `POST /api/auth/password/email/set`
+
+- 请求：`email`、`verifyToken`、`newPassword`、`confirmPassword`、`source`。`source` 只接受 `profile` 或 `reset`。
+- 成功 `data`：`passwordSet=true`、`resetResult`。`reset` 时 `resetResult=true`，`profile` 时为 false。
+- `source=profile` 必须登录。邮箱必须等于当前账号已绑定邮箱。登录、绑定邮箱与账号状态校验发生在消费 `EMAIL_PASSWORD_SET` 的 `verifyToken` 之前。
+- `source=reset` 不要求登录。先校验并一次性消费 `EMAIL_PASSWORD_RESET` 的 `verifyToken`，再按 `uk_email` 查找账号并校验状态。找不到账号则失败且不创建账号。
+- 密码规则失败发生在消费令牌之前。`reset` 路径上，令牌一旦消费成功，即使随后发现账号不存在或状态不允许，令牌也不恢复。写库失败同样不恢复已消费令牌。
+
+#### `POST /api/user/security/password/set`
+
+- 必须登录。请求：`emailCode`、`newPassword`、`confirmPassword`。
+- 成功 `data`：`success=true`、`passwordSet=true`。
+- 按当前账号已绑定邮箱读取邮箱通道当前验证码，要求 `scene=EMAIL_PASSWORD_SET`，校验成功后一次性消费。
+- 密码规则、哈希写入与清锁与登录注册设密接口相同。
+
+无邮箱账号不能设密。本任务不实现绑定邮箱。
+
+### 3.10 尚未实现的认证能力
 
 下列能力在需求材料中出现过，但当前仓库没有对应 Controller：
 
-- 设置或找回邮箱密码
 - 刷新 Token、吊销 Token
 
-登录注册配置读取已实现，见 3.3。验证码发送与校验已实现，见 3.4。手机号与邮箱注册已实现，见 3.5。四种登录已实现，见 3.6。绑定手机号与登录后弹窗已实现，见 3.7。个人中心概要与安全状态已实现，见 3.8。
+登录注册配置读取已实现，见 3.3。验证码发送与校验已实现，见 3.4。手机号与邮箱注册已实现，见 3.5。四种登录已实现，见 3.6。绑定手机号与登录后弹窗已实现，见 3.7。个人中心概要与安全状态已实现，见 3.8。设置或找回邮箱密码已实现，见 3.9。
 
 ---
 
@@ -423,6 +444,7 @@
 - 存储格式：`argon2id$<iterations>$<memoryKb>$<salt>$<hash>`。
 - `password_algo` 写入 `argon2id`。
 - 内部创建时密码可空；空密码不写 `user_credential`。
+- C 端设密与找回读取已发布长度和字母数字规则，确认密码一致后写入或覆盖 `user_credential`。
 
 ### 4.5 用户 ID
 
@@ -435,7 +457,7 @@
 
 | 点 | 当前代码 |
 |---|---|
-| 完整注册登录 | 手机号与邮箱注册、四种登录、绑定手机号与登录后弹窗、个人中心概要与安全状态已实现。现有能力还包括内部造数、内部签发 Token、登录态探测、登录注册配置读取、验证码发送与校验。第一批登录后弹窗固定不弹 KYC。 |
+| 完整注册登录 | 手机号与邮箱注册、四种登录、绑定手机号与登录后弹窗、个人中心概要与安全状态、设置或找回邮箱密码已实现。现有能力还包括内部造数、内部签发 Token、登录态探测、登录注册配置读取、验证码发送与校验。第一批登录后弹窗固定不弹 KYC。 |
 | `user_refresh_token` | 表已建，代码未用。登录成功会写 `user_device`。 |
 | 登录后校验账户冻结/注销 | 登录读取 `user_account.status`，非正常状态返回 `LOGIN_ACCOUNT_DISABLED`。`AccountStatus` 目前只定义 `NORMAL(1)`。 |
 | 内部路径常量时间比较 | 路径已规范化；比较不是常量时间。Token 比较是常量时间。 |

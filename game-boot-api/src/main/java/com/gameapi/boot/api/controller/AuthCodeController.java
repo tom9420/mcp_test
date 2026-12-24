@@ -13,6 +13,7 @@ import com.gameapi.user.model.dto.VerifyCodeSendCommandDTO;
 import com.gameapi.user.model.dto.VerifyCodeSendResultDTO;
 import com.gameapi.user.model.dto.VerifyCodeVerifyCommandDTO;
 import com.gameapi.user.model.dto.VerifyCodeVerifyResultDTO;
+import com.gameapi.user.service.EmailPasswordSetService;
 import com.gameapi.user.service.VerifyCodeNormalizer;
 import com.gameapi.user.service.VerifyCodeService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,6 +31,7 @@ public class AuthCodeController {
     private final VerifyCodeService verifyCodeService;
     private final BearerTokenResolver bearerTokenResolver;
     private final ClientIpResolver clientIpResolver;
+    private final EmailPasswordSetService emailPasswordSetService;
 
     /**
      * 发送短信或邮箱验证码。
@@ -42,6 +44,7 @@ public class AuthCodeController {
     public ApiResponse<AuthCodeSendVO> send(@Valid @RequestBody AuthCodeSendRequest body, HttpServletRequest request) {
         VerifyCodeScene scene = VerifyCodeNormalizer.requireScene(body.getScene());
         long userId = scene.loginRequired() ? bearerTokenResolver.requireUserId(request) : 0L;
+        requirePasswordSetTarget(scene, userId, body.getTarget(), body.getCountryCode());
         VerifyCodeSendResultDTO result = verifyCodeService.send(VerifyCodeSendCommandDTO.builder()
                 .scene(body.getScene())
                 .target(body.getTarget())
@@ -77,5 +80,13 @@ public class AuthCodeController {
                 .build());
         return ApiResponse.ok(
                 AuthCodeVerifyVO.builder().verifyToken(result.getVerifyToken()).build());
+    }
+
+    private void requirePasswordSetTarget(VerifyCodeScene scene, long userId, String target, String countryCode) {
+        if (scene != VerifyCodeScene.EMAIL_PASSWORD_SET) {
+            return;
+        }
+        String email = VerifyCodeNormalizer.requireTarget(scene, target, countryCode);
+        emailPasswordSetService.requirePasswordSetTarget(userId, email);
     }
 }

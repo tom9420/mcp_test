@@ -2,6 +2,7 @@ package com.gameapi.user.config;
 
 import com.gameapi.user.service.AccessTokenService;
 import com.gameapi.user.service.CodeLoginService;
+import com.gameapi.user.service.EmailPasswordSetService;
 import com.gameapi.user.service.LoginSessionService;
 import com.gameapi.user.service.LoginStore;
 import com.gameapi.user.service.OauthAuthCodeStore;
@@ -9,6 +10,7 @@ import com.gameapi.user.service.OauthIdentityVerifier;
 import com.gameapi.user.service.OauthLoginService;
 import com.gameapi.user.service.PasswordHasher;
 import com.gameapi.user.service.PasswordLoginService;
+import com.gameapi.user.service.PasswordProofStore;
 import com.gameapi.user.service.PhoneBindService;
 import com.gameapi.user.service.PostLoginCheckService;
 import com.gameapi.user.service.UserLoginAccountStore;
@@ -139,5 +141,25 @@ public class LoginServiceConfiguration {
     public UserProfileQueryService userProfileQueryService(
             UserProfileQueryStore profileQueryStore, LoginStore loginStore) {
         return new UserProfileQueryService(profileQueryStore, loginStore);
+    }
+
+    /**
+     * 提供设置或找回邮箱密码服务。
+     *
+     * @param loginAccountStore 登录身份存储
+     * @param proofStore 设密证明材料
+     * @param verifyCodeHasher 验证码哈希器
+     * @param passwordHasher 密码哈希器
+     * @param loginStore 登录存储
+     * @return 设密服务
+     */
+    @Bean
+    public EmailPasswordSetService emailPasswordSetService(
+            UserLoginAccountStore loginAccountStore,
+            PasswordProofStore proofStore,
+            VerifyCodeHasher verifyCodeHasher,
+            PasswordHasher passwordHasher,
+            LoginStore loginStore) {
+        return new EmailPasswordSetService(loginAccountStore, proofStore, verifyCodeHasher, passwordHasher, loginStore);
     }
 }

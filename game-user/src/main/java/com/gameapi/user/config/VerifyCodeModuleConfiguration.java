@@ -1,10 +1,12 @@
 package com.gameapi.user.config;
 
 import com.gameapi.user.redis.RedisOauthAuthCodeAccess;
+import com.gameapi.user.redis.RedisPasswordProofAccess;
 import com.gameapi.user.redis.RedisVerifyCodeAccess;
 import com.gameapi.user.redis.RedisVerifyCodeCountAccess;
 import com.gameapi.user.send.UnconfiguredVerifyCodeSender;
 import com.gameapi.user.service.OauthAuthCodeStore;
+import com.gameapi.user.service.PasswordProofStore;
 import com.gameapi.user.service.VerifyCodeCountStore;
 import com.gameapi.user.service.VerifyCodeHasher;
 import com.gameapi.user.service.VerifyCodeLimitSource;
@@ -88,6 +90,18 @@ public class VerifyCodeModuleConfiguration {
     @ConditionalOnBean(name = REDIS_TEMPLATE_BEAN)
     public VerifyCodeStore redisVerifyCodeStore(@Qualifier(REDIS_TEMPLATE_BEAN) StringRedisTemplate redis) {
         return new RedisVerifyCodeAccess(redis);
+    }
+
+    /**
+     * 提供 Redis 设密证明材料存储。
+     *
+     * @param redis Redis 模板
+     * @return 证明材料存储
+     */
+    @Bean
+    @ConditionalOnBean(name = REDIS_TEMPLATE_BEAN)
+    public PasswordProofStore redisPasswordProofStore(@Qualifier(REDIS_TEMPLATE_BEAN) StringRedisTemplate redis) {
+        return new RedisPasswordProofAccess(redis);
     }
 
     /**

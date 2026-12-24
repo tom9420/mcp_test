@@ -13,6 +13,7 @@ import com.gameapi.user.model.dto.VerifyTokenRecordDTO;
 import com.gameapi.user.redis.RedisOauthAuthCodeAccess;
 import com.gameapi.user.redis.RedisVerifyCodeAccess;
 import com.gameapi.user.redis.RedisVerifyCodeCountAccess;
+import com.gameapi.user.redis.RedisVerifyCodeCurrentAccess;
 import com.gameapi.user.service.VerifyCodeKeys;
 import com.gameapi.user.service.VerifyCodeWindows;
 import java.time.Duration;
@@ -65,6 +66,8 @@ class RedisVerifyCodeStoreTest {
 
     private RedisVerifyCodeAccess store;
 
+    private RedisVerifyCodeCurrentAccess currentStore;
+
     private RedisVerifyCodeCountAccess countStore;
 
     @BeforeAll
@@ -96,6 +99,7 @@ class RedisVerifyCodeStoreTest {
             return null;
         });
         store = new RedisVerifyCodeAccess(redis);
+        currentStore = new RedisVerifyCodeCurrentAccess(redis);
         countStore = new RedisVerifyCodeCountAccess(redis);
         store.ping();
     }
@@ -130,6 +134,12 @@ class RedisVerifyCodeStoreTest {
         store.saveIssuedCode(record("req-new", "hash-new", "1:2025550101"), VerifyCodeChannel.SMS, 30, 1);
         assertNull(store.findByRequestId("req-old"));
         assertEquals("req-new", store.findByRequestId("req-new").getCodeRequestId());
+        assertEquals(
+                "req-new",
+                currentStore.findCurrent(VerifyCodeChannel.SMS, "1:2025550101").getCodeRequestId());
+        assertTrue(store.consumeCode(
+                currentStore.findCurrent(VerifyCodeChannel.SMS, "1:2025550101"), VerifyCodeChannel.SMS));
+        assertNull(currentStore.findCurrent(VerifyCodeChannel.SMS, "1:2025550101"));
     }
 
     @Test
@@ -250,6 +260,48 @@ class RedisVerifyCodeStoreTest {
         assertTrue(store.consumeVerifyToken("token-login", "PHONE_LOGIN", "1:2025550101"));
         assertFalse(store.consumeVerifyToken("token-login", "PHONE_LOGIN", "1:2025550101"));
         assertFalse(store.consumeVerifyToken("token-login", "EMAIL_LOGIN", "1:2025550101"));
+    }
+
+    @Test
+    void consumePasswordVerifyTokenSucceedsOnlyOnce() {
+        store.saveVerifyToken(
+                "token-password-reset",
+                VerifyTokenRecordDTO.builder()
+                        .scene("EMAIL_PASSWORD_RESET")
+                        .targetKey("reset@example.com")
+                        .used(false)
+                        .build(),
+                TOKEN_TTL);
+        assertTrue(store.consumeVerifyToken("token-password-reset", "EMAIL_PASSWORD_RESET", "reset@example.com"));
+        assertFalse(store.consumeVerifyToken("token-password-reset", "EMAIL_PASSWORD_RESET", "reset@example.com"));
+        store.saveVerifyToken(
+                "token-password-set",
+                VerifyTokenRecordDTO.builder()
+                        .scene("EMAIL_PASSWORD_SET")
+                        .targetKey("set@example.com")
+                        .used(false)
+                        .build(),
+                TOKEN_TTL);
+        assertFalse(store.consumeVerifyToken("token-password-set", "EMAIL_PASSWORD_RESET", "set@example.com"));
+        assertTrue(store.consumeVerifyToken("token-password-set", "EMAIL_PASSWORD_SET", "set@example.com"));
+        assertFalse(store.consumeVerifyToken("token-password-set", "EMAIL_PASSWORD_SET", "set@example.com"));
+    }
+
+    @Test
+    void consumeCurrentPasswordSetCodeSucceedsOnlyOnce() {
+        VerifyCodeRecordDTO record = VerifyCodeRecordDTO.builder()
+                .codeRequestId("req-password-set")
+                .codeHash("hash-password-set")
+                .failCount(0)
+                .scene("EMAIL_PASSWORD_SET")
+                .targetKey("set@example.com")
+                .build();
+        store.saveIssuedCode(record, VerifyCodeChannel.EMAIL, 30, 1);
+        VerifyCodeRecordDTO current = currentStore.findCurrent(VerifyCodeChannel.EMAIL, "set@example.com");
+        assertEquals("EMAIL_PASSWORD_SET", current.getScene());
+        assertTrue(store.consumeCode(current, VerifyCodeChannel.EMAIL));
+        assertNull(currentStore.findCurrent(VerifyCodeChannel.EMAIL, "set@example.com"));
+        assertFalse(store.consumeCode(record, VerifyCodeChannel.EMAIL));
     }
 
     @Test

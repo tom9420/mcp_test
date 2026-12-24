@@ -1,7 +1,7 @@
 package com.gameapi.common.enums;
 
 /** 稳定的接口结果码。 */
-public enum ApiCodes {
+public enum ApiCodes implements ApiCode {
     /** 成功。 */
     OK,
     /** 缺少客户端头。 */
