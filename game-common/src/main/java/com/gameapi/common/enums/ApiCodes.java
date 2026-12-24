@@ -76,6 +76,10 @@ public enum ApiCodes {
     LOGIN_ACCOUNT_DISABLED,
     /** 第三方登录校验失败。 */
     LOGIN_OAUTH_INVALID,
+    /** 绑定手机号校验令牌无效、过期、已使用或场景目标不匹配。 */
+    BIND_TOKEN_INVALID,
+    /** 当前账号已绑定手机号。 */
+    PHONE_ALREADY_BOUND,
     /** 未预期内部错误。 */
     INTERNAL_ERROR
 }

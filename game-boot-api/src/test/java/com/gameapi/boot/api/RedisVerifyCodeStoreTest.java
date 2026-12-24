@@ -301,6 +301,21 @@ class RedisVerifyCodeStoreTest {
     }
 
     @Test
+    void phoneBindVerifyTokenConsumedOnce() {
+        store.saveVerifyToken(
+                "token-bind",
+                VerifyTokenRecordDTO.builder()
+                        .scene("PHONE_BIND")
+                        .targetKey("1:2025550177")
+                        .used(false)
+                        .build(),
+                TOKEN_TTL);
+        assertTrue(store.consumeVerifyToken("token-bind", "PHONE_BIND", "1:2025550177"));
+        assertFalse(store.consumeVerifyToken("token-bind", "PHONE_BIND", "1:2025550177"));
+        assertFalse(store.consumeVerifyToken("token-bind", "PHONE_LOGIN", "1:2025550177"));
+    }
+
+    @Test
     void verifyTokenHasTtl() {
         store.saveVerifyToken(
                 "token-hash",

@@ -1,6 +1,6 @@
 # 系统地图
 
-- 基线：`main` = `77db0fb9c63ea12bddaeccc7e0157c905fb25937`，加上 B1-T05 公开注册与本任务登录实现。
+- 基线：`main` = `244d46ccfdbf8dccf25fd5836b6dd09f3f71242a`，加上 B1-T07 绑定手机号与登录后弹窗。
 - 模块、依赖、分片与不变量均按当前 Maven 模块、源码与 SQL 记录。
 - 需求与实现差异见 [system-requirements.md](system-requirements.md)。
 
@@ -10,7 +10,7 @@
 
 | 领域 | 文档 | 当前范围 |
 |---|---|---|
-| 用户与认证 | [domains/user-auth.md](domains/user-auth.md) | 用户库表、内部造数、Token 签发与校验、C 端登录态探测、登录注册配置读取、验证码发送与校验、手机号与邮箱注册、四种登录与第三方登录。 |
+| 用户与认证 | [domains/user-auth.md](domains/user-auth.md) | 用户库表、内部造数、Token 签发与校验、C 端登录态探测、登录注册配置读取、验证码发送与校验、手机号与邮箱注册、四种登录与第三方登录、绑定手机号与登录后弹窗。 |
 | 管理后台登录与 RBAC | [domains/admin-rbac.md](domains/admin-rbac.md) | `config_db` 后台操作员、角色、权限、审计、登录注册配置表，以及密码登录、JWT、角色权限保存、配置发布。 |
 | 钱包与流水 | [domains/wallet-ledger.md](domains/wallet-ledger.md) | `wallet_xx` 账户、偏好、幂等、流水，以及开户、摘要、切币种、内部四条资金接口。 |
 
@@ -171,6 +171,8 @@ game-common
 | `POST` | `/api/auth/login/email/code` | C 端 Header |
 | `POST` | `/api/auth/login/email/password` | C 端 Header |
 | `POST` | `/api/auth/oauth/login` | C 端 Header |
+| `POST` | `/api/auth/phone/bind` | C 端 Header + Bearer Token |
+| `GET` | `/api/auth/post-login/check` | C 端 Header + Bearer Token |
 | `GET` | `/api/wallet/summary` | C 端 Header + Bearer Token |
 | `POST` | `/api/wallet/switch-currency` | C 端 Header + Bearer Token |
 | `POST` | `/internal/users` | `X-Internal-Token` |
@@ -186,4 +188,4 @@ game-common
 | `POST` | `/admin/permission/role/save` | 后台 JWT + 超管 + `permission.role.save` |
 | `POST` | `/admin/auth/config/save` | 后台 JWT + `auth.config.save` |
 
-无缝钱包回调、C 端资金历史、Redeem 建单与审核尚未实现。后台用户查询、调账、提现审核、审计查询也不在本轮。登录注册配置读取与后台发布已实现。验证码发送与校验已实现，热状态在 Redis。手机号与邮箱注册已实现。四种登录与第三方登录已实现。
+无缝钱包回调、C 端资金历史、Redeem 建单与审核尚未实现。后台用户查询、调账、提现审核、审计查询也不在本轮。登录注册配置读取与后台发布已实现。验证码发送与校验已实现，热状态在 Redis。手机号与邮箱注册已实现。四种登录与第三方登录已实现。绑定手机号与登录后弹窗已实现。第一批登录后弹窗固定不弹 KYC。
