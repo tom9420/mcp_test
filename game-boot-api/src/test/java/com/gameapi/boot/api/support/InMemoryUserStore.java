@@ -6,9 +6,11 @@ import com.gameapi.common.enums.ApiMessages;
 import com.gameapi.common.exception.ApiException;
 import com.gameapi.user.constant.RegisterLimits;
 import com.gameapi.user.enums.RegisterMethod;
+import com.gameapi.user.model.dto.LoginAccountDTO;
 import com.gameapi.user.model.dto.RegisteredAccountCommandDTO;
 import com.gameapi.user.model.dto.UserRecord;
 import com.gameapi.user.service.RegisterFaults;
+import com.gameapi.user.service.UserLoginAccountStore;
 import com.gameapi.user.service.UserStore;
 import java.net.HttpURLConnection;
 import java.util.Map;
@@ -17,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** 测试用内存用户存储。 */
-public final class InMemoryUserStore implements UserStore {
+public final class InMemoryUserStore implements UserStore, UserLoginAccountStore {
 
     private static final long INITIAL_ID = 1000L;
 
@@ -27,6 +29,7 @@ public final class InMemoryUserStore implements UserStore {
     private final Map<String, Long> loginIndex = new ConcurrentHashMap<>();
     private final Map<String, Long> phoneIndex = new ConcurrentHashMap<>();
     private final Map<String, Long> emailIndex = new ConcurrentHashMap<>();
+    private final Map<Long, LoginAccountDTO> identities = new ConcurrentHashMap<>();
 
     /** 清空内存用户，避免用例互相污染。 */
     public void reset() {
@@ -35,6 +38,7 @@ public final class InMemoryUserStore implements UserStore {
         loginIndex.clear();
         phoneIndex.clear();
         emailIndex.clear();
+        identities.clear();
     }
 
     /**
@@ -55,6 +59,12 @@ public final class InMemoryUserStore implements UserStore {
         UserRecord record = new UserRecord(userId, loginName, AccountStatus.NORMAL.code());
         users.put(userId, record);
         loginIndex.put(loginName, userId);
+        identities.put(
+                userId,
+                LoginAccountDTO.builder()
+                        .userId(userId)
+                        .status(AccountStatus.NORMAL.code())
+                        .build());
         if (passwordHash != null) {
             hashes.put(userId, passwordHash);
         }
@@ -88,8 +98,23 @@ public final class InMemoryUserStore implements UserStore {
         users.put(userId, record);
         if (command.getRegisterMethod() == RegisterMethod.PHONE) {
             phoneIndex.put(command.getCountryCode() + ":" + command.getPhone(), userId);
+            identities.put(
+                    userId,
+                    LoginAccountDTO.builder()
+                            .userId(userId)
+                            .status(AccountStatus.NORMAL.code())
+                            .countryCode(command.getCountryCode())
+                            .phone(command.getPhone())
+                            .build());
         } else {
             emailIndex.put(command.getEmail(), userId);
+            identities.put(
+                    userId,
+                    LoginAccountDTO.builder()
+                            .userId(userId)
+                            .status(AccountStatus.NORMAL.code())
+                            .email(command.getEmail())
+                            .build());
         }
         return record;
     }
@@ -114,5 +139,49 @@ public final class InMemoryUserStore implements UserStore {
     @Override
     public Optional<String> findPasswordHash(long userId) {
         return Optional.ofNullable(hashes.get(userId));
+    }
+
+    @Override
+    public Optional<LoginAccountDTO> findLoginByPhone(String countryCode, String phone) {
+        Long userId = phoneIndex.get(countryCode + ":" + phone);
+        if (userId == null || userId < 0) {
+            return Optional.empty();
+        }
+        return findLoginById(userId);
+    }
+
+    @Override
+    public Optional<LoginAccountDTO> findLoginByEmail(String email) {
+        Long userId = emailIndex.get(email);
+        if (userId == null || userId < 0) {
+            return Optional.empty();
+        }
+        return findLoginById(userId);
+    }
+
+    @Override
+    public Optional<LoginAccountDTO> findLoginById(long userId) {
+        return Optional.ofNullable(identities.get(userId));
+    }
+
+    @Override
+    public UserRecord createOauthAccount() {
+        long userId = ids.incrementAndGet();
+        String loginName = RegisterLimits.PUBLIC_LOGIN_PREFIX + userId;
+        loginIndex.put(loginName, userId);
+        UserRecord record = new UserRecord(userId, loginName, AccountStatus.NORMAL.code());
+        users.put(userId, record);
+        identities.put(
+                userId,
+                LoginAccountDTO.builder()
+                        .userId(userId)
+                        .status(AccountStatus.NORMAL.code())
+                        .build());
+        return record;
+    }
+
+    @Override
+    public void savePasswordHash(long userId, String passwordHash) {
+        hashes.put(userId, passwordHash);
     }
 }

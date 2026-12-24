@@ -1,7 +1,7 @@
 # 用户与认证领域地图
 
-- 基线：`main` = `77db0fb9c63ea12bddaeccc7e0157c905fb25937`，加上本任务公开注册实现。
-- 表结构以 `sql/mysql/V1__user.sql` 与 `sql/mysql/V8__user_register_identity.sql` 为准。
+- 基线：`main` = `77db0fb9c63ea12bddaeccc7e0157c905fb25937`，加上 B1-T05 公开注册与本任务登录实现。
+- 表结构以 `sql/mysql/V1__user.sql`、`sql/mysql/V8__user_register_identity.sql` 与 `sql/mysql/V9__user_login.sql` 为准。
 - 当前 Java 只读写其中一部分表。已建但尚未被业务代码使用的表单独标明。
 
 ---
@@ -10,7 +10,7 @@
 
 用户与认证表全部在独立库 `user_db`，不按 `user_id` 拆到 `wallet_xx`。
 
-初始化脚本：`scripts/init-logical-dbs.sh` 对 `user_db` 依次执行 `V1__user.sql` 与 `V8__user_register_identity.sql`。回滚：先 `sql/mysql/R8__user_register_identity.sql`，再 `sql/mysql/R1__user.sql`。Oracle 对照脚本为 `sql/oracle/V3__user_register_identity.sql` 与 `sql/oracle/R3__user_register_identity.sql`，只覆盖本次加列与唯一键；运行时仍是 MySQL 8.0。
+初始化脚本：`scripts/init-logical-dbs.sh` 对 `user_db` 依次执行 `V1__user.sql`、`V8__user_register_identity.sql` 与 `V9__user_login.sql`。回滚：先 `sql/mysql/R9__user_login.sql`，再 `R8__user_register_identity.sql`，再 `R1__user.sql`。Oracle 对照脚本为 `sql/oracle/V3__user_register_identity.sql` / `R3` 与 `V4__user_login.sql` / `R4`；运行时仍是 MySQL 8.0。
 
 ---
 
@@ -27,7 +27,7 @@
 | `country_code` | `VARCHAR(8) NULL` | 手机号注册写入规范化国家码 |
 | `phone` | `VARCHAR(20) NULL` | 手机号注册写入规范化号码 |
 | `email` | `VARCHAR(128) NULL` | 邮箱注册写入小写邮箱 |
-| `register_method` | `VARCHAR(16) NOT NULL DEFAULT 'INTERNAL'` | `PHONE` / `EMAIL` / `INTERNAL` |
+| `register_method` | `VARCHAR(16) NOT NULL DEFAULT 'INTERNAL'` | `PHONE` / `EMAIL` / `INTERNAL` / `OAUTH` |
 | `agreement_version` | `VARCHAR(64) NULL` | 公开注册写入当时已发布协议版本 |
 | `status` | `TINYINT NOT NULL DEFAULT 1` | 注释：1 正常 2 冻结 3 注销 |
 | `register_ip` | `VARCHAR(64) NULL` | |
@@ -79,7 +79,7 @@
 
 ### 2.4 `user_device`
 
-表已由 `V1__user.sql` 创建。当前没有对应 Entity、Mapper 或接口，业务代码不读写此表。
+当前 Java 在登录成功后按 `uk_user_device` upsert。
 
 | 列 | 类型 | 约束 |
 |---|---|---|
@@ -96,7 +96,44 @@
 | `UNIQUE KEY uk_user_device` | `(user_id, device_id)` |
 | `KEY idx_device_id` | `(device_id)` |
 
-### 2.5 `user_refresh_token`
+### 2.5 `user_oauth_binding`
+
+由 `V9__user_login.sql` 创建。第三方登录只按 `provider + provider_user_id` 匹配，不按第三方邮箱合并。
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `id` | `BIGINT NOT NULL AUTO_INCREMENT` | 主键 |
+| `user_id` | `BIGINT NOT NULL` | |
+| `provider` | `VARCHAR(16) NOT NULL` | `GOOGLE` / `FACEBOOK` / `X` / `TIKTOK` / `APPLE` |
+| `provider_user_id` | `VARCHAR(128) NOT NULL` | |
+| `created_at` | `DATETIME(3) NOT NULL` | |
+| `updated_at` | `DATETIME(3) NOT NULL` | |
+
+| 索引 | 列 |
+|---|---|
+| `PRIMARY KEY` | `(id)` |
+| `UNIQUE KEY uk_provider_uid` | `(provider, provider_user_id)` |
+| `UNIQUE KEY uk_user_provider` | `(user_id, provider)` |
+| `KEY idx_oauth_user_id` | `(user_id)` |
+
+第三方首次创建账号时 `user_account.email` 保持 NULL，避免与已占用邮箱的 `uk_email` 冲突。
+
+### 2.6 `user_password_lock`
+
+由 `V9__user_login.sql` 创建。锁定状态以本表为准，不放 Redis。
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `user_id` | `BIGINT NOT NULL` | 主键 |
+| `fail_count` | `INT NOT NULL DEFAULT 0` | |
+| `locked_until` | `DATETIME(3) NULL` | |
+| `utc_day` | `DATE NOT NULL` | UTC+0 自然日 |
+| `unlock_cycle_count` | `INT NOT NULL DEFAULT 0` | |
+| `updated_at` | `DATETIME(3) NOT NULL` | |
+
+更新前按主键 `SELECT ... FOR UPDATE`。
+
+### 2.7 `user_refresh_token`
 
 表已由 `V1__user.sql` 创建。当前没有对应 Entity、Mapper 或接口，业务代码不读写此表。现行访问 Token 是无状态 HMAC，不落此表。
 
@@ -210,7 +247,7 @@
 - 请求：`scene`、`target`、`countryCode`、`code`、`codeRequestId`。
 - 成功 `data`：`verifyToken`。校验成功后该验证码立即失效。
 - 同一验证码版本错误次数达到固定值 5 后作废。
-- `verifyToken` 绑定场景与规范化目标，带 TTL，签发时为未使用。公开注册会一次性消费该令牌。
+- `verifyToken` 绑定场景与规范化目标，带 TTL，签发时为未使用。公开注册与验证码登录都会一次性消费该令牌。
 
 验证码与频控存放 Redis，键前缀 `game:auth:code:`，全部带 TTL。验证码只存 HMAC 哈希。Redis 不可用时失败关闭。发送走可替换端口；未配置供应商时发送失败。
 
@@ -242,19 +279,54 @@
 
 注册主路径先校验 Header、参数、协议与开关，再一次性消费 `verifyToken`，然后在用户库同一事务写入 `user_account` 与 `user_profile`。唯一键冲突回滚用户事务。令牌在用户写入前消费；随后因重复账号失败时该令牌作废。用户提交成功后签发 Token，再开户。开户失败时注册接口返回失败，不回滚已提交的用户行。响应不返回手机号、邮箱、密码、验证码或 `verifyToken`。
 
-### 3.6 尚未实现的认证能力
+### 3.6 四种登录与第三方登录
+
+四条接口都需要 C 端 Header，不要求事先登录。开关与锁定参数读取当前已发布 `auth_config`。登录成功签发既有 HMAC Token，并 upsert `user_device`。登录不开钱包。
+
+#### `POST /api/auth/login/phone`
+
+- 请求：`phone`、`countryCode`、`verifyToken`。
+- 消费 `PHONE_LOGIN` 且目标等于规范化 `countryCode:phone` 的令牌。
+- `phoneLogin` 关闭：400，`CODE_METHOD_DISABLED`。
+- 未注册：400，`LOGIN_ACCOUNT_NOT_FOUND`，不创建账号。
+- 成功 `data`：`token`、`userInfo`。
+
+#### `POST /api/auth/login/email/code`
+
+- 请求：`email`、`verifyToken`。
+- 消费 `EMAIL_LOGIN` 且目标等于 trim 后转小写的邮箱。
+- 未注册拒绝且不自动开户。密码锁定不影响本接口。
+
+#### `POST /api/auth/login/email/password`
+
+- 请求：`email`、`password`。
+- 未注册与密码错误同一口径：400，`LOGIN_PASSWORD_INVALID`。
+- 未设密码：400，`LOGIN_PASSWORD_NOT_SET`。
+- 连续错误达到已发布 `passwordFailLockCount` 后锁定 `passwordFailLockMinutes` 分钟。锁定期间不校验密码。
+- 同一 UTC+0 自然日自动解锁周期达到 `passwordDailyUnlockCycles` 后，锁到次日 0 点。
+- 密码正确清零失败计数与锁定。
+
+#### `POST /api/auth/oauth/login`
+
+- 请求：`provider`，以及 `authCode` 或 `token` 至少一项。平台只读 Header。走 `authCode` 时必须同时提交一次性 `state` 与 PKCE `codeVerifier`；服务端把二者哈希后写入 Redis 键 `game:auth:oauth:`，TTL 600 秒，重复提交拒绝。
+- 只按 `provider + 平台用户 ID` 匹配；没有绑定则创建新账号。第三方邮箱即使已被占用也不合并。仅当 `email_verified=true` 时才采信第三方邮箱，且该邮箱不参与账号匹配。
+- `APPLE` 仅 `ios` 且开关打开时可用。Apple `id_token` 必须按 JWKS 做 RS256 验签，并校验 `exp`/`nbf`/`iss`/`aud`；授权码换票使用环境变量中的私钥签发短期 ES256 `client_secret`。
+- Google 直传令牌走 `tokeninfo` 并核对本应用 `aud`、`iss` 与 `exp`。Facebook 直传令牌先走 `debug_token` 核验 `is_valid` 与 `app_id`。X 与 TikTok 没有对等的应用归属自省，只接受服务端授权码换票。TikTok v2 换票表单使用 `client_key`，其余平台仍使用 `client_id`。登录匹配仍只按 `provider + 平台用户 ID`。
+- 第三方响应、Apple identity token 的 header/payload 与 JWKS 使用 Jackson 解析。验签、算法白名单、`state`/PKCE 与 token 归属校验保持原规则。
+- 成功 `data`：`token`、`bindPhoneStatus`、`userInfo`。
+- 凭据只来自环境变量。未配置时该平台失败关闭。测试使用可控替身。
+
+`verifyToken` 一旦消费成功，即使随后发现账号不存在，令牌也不恢复。
+
+### 3.7 尚未实现的认证能力
 
 下列能力在需求材料中出现过，但当前仓库没有对应 Controller：
 
-- 手机验证码登录、邮箱验证码登录、邮箱密码登录
-- 第三方登录
 - 绑定手机号
 - 设置或找回邮箱密码
-- 刷新 Token、吊销 Token、设备绑定
+- 刷新 Token、吊销 Token
 
-登录注册配置读取已实现，见 3.3。配置表在 `config_db.auth_config`，不在 `user_db`。验证码发送与校验已实现，见 3.4。手机号与邮箱注册已实现，见 3.5。
-
-`PasswordHasher.matches` 已实现，但当前没有登录接口调用它。
+登录注册配置读取已实现，见 3.3。验证码发送与校验已实现，见 3.4。手机号与邮箱注册已实现，见 3.5。四种登录已实现，见 3.6。
 
 ---
 
@@ -266,11 +338,11 @@
 
 | Header | 规则 |
 |---|---|
-| `X-Client-Platform` | 必填；只接受 `h5` / `android` / `ios`（比较前 trim 并转小写） |
+| `X-Client-Platform` | 必填；只接受 `h5` / `android` / `ios`（比较前 trim 并转小写）；长度不超过 32，与 `user_device.platform` 列宽一致 |
 | `X-App-Version` | 必填 |
-| `X-Device-Id` | 必填 |
+| `X-Device-Id` | 必填；长度不超过 128，与 `user_device.device_id` 列宽一致 |
 
-缺 Header 返回 400，`MISSING_CLIENT_HEADER`。平台非法返回 400，`INVALID_PLATFORM`。
+缺 Header 返回 400，`MISSING_CLIENT_HEADER`。`X-Device-Id` 或 `X-Client-Platform` 超长时，在任何登录副作用之前返回 400，`BAD_REQUEST`。平台非法返回 400，`INVALID_PLATFORM`。
 
 `/api/internal/**` 不走 C 端 Header 过滤器，改走内部 Token。
 
@@ -316,7 +388,7 @@
 
 | 点 | 当前代码 |
 |---|---|
-| 完整注册登录 | 手机号与邮箱注册已实现。登录仍未实现。现有能力还包括内部造数、内部签发 Token、登录态探测、登录注册配置读取、验证码发送与校验。 |
-| `user_device` / `user_refresh_token` | 表已建，代码未用。 |
-| 登录后校验账户冻结/注销 | 未做。只确认用户行存在。 |
+| 完整注册登录 | 手机号与邮箱注册、四种登录已实现。现有能力还包括内部造数、内部签发 Token、登录态探测、登录注册配置读取、验证码发送与校验。 |
+| `user_refresh_token` | 表已建，代码未用。登录成功会写 `user_device`。 |
+| 登录后校验账户冻结/注销 | 登录读取 `user_account.status`，非正常状态返回 `LOGIN_ACCOUNT_DISABLED`。`AccountStatus` 目前只定义 `NORMAL(1)`。 |
 | 内部路径常量时间比较 | 路径已规范化；比较不是常量时间。Token 比较是常量时间。 |

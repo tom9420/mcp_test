@@ -14,7 +14,9 @@ import org.springframework.util.function.ThrowingSupplier;
 /** 用户库 MyBatis-Plus 会话。仅在用户数据源存在时生效。 */
 @Configuration
 @ConditionalOnProperty(prefix = UserDataSourceProperties.PREFIX, name = "jdbc-url")
-@MapperScan(basePackages = "com.gameapi.user.mapper", sqlSessionFactoryRef = "userSqlSessionFactory")
+@MapperScan(
+        basePackages = {"com.gameapi.user.mapper", "com.gameapi.user.login.mapper"},
+        sqlSessionFactoryRef = "userSqlSessionFactory")
 public class UserMybatisConfiguration {
 
     /**

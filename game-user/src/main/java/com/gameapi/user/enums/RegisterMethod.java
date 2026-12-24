@@ -7,5 +7,7 @@ public enum RegisterMethod {
     /** 邮箱注册。 */
     EMAIL,
     /** 内部造数。 */
-    INTERNAL
+    INTERNAL,
+    /** 第三方首次登录创建。 */
+    OAUTH
 }

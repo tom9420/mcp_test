@@ -25,6 +25,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Configuration
 public class UserModuleConfiguration {
 
+    static final String USER_TX = "userTransactionTemplate";
+
     /**
      * 提供密码哈希器。
      *
@@ -79,7 +81,7 @@ public class UserModuleConfiguration {
             UserAccountMapper accountMapper,
             UserProfileMapper profileMapper,
             UserCredentialMapper credentialMapper,
-            @Qualifier("userTransactionTemplate") TransactionTemplate userTransactionTemplate,
+            @Qualifier(USER_TX) TransactionTemplate userTransactionTemplate,
             SnowflakeIdGenerator snowflakeIdGenerator) {
         return new PlusUserStore(
                 accountMapper, profileMapper, credentialMapper, userTransactionTemplate, snowflakeIdGenerator);

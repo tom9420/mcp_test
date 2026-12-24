@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.gameapi.common.constant.ClientHeaders;
 import com.gameapi.common.enums.ApiCodes;
 import com.gameapi.common.enums.ApiMessages;
+import com.gameapi.user.constant.LoginLimits;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -96,6 +97,44 @@ class ClientHeaderAndUtcTest {
     @Test
     void iosPlatformIsAccepted() throws Exception {
         MvcResult result = mockMvc.perform(clientHeaders(get(TIME_PATH), "ios"))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
+    }
+
+    @Test
+    void overlongDeviceIdIsRejected() throws Exception {
+        String deviceId = "d".repeat(LoginLimits.DEVICE_ID_MAX_LENGTH + 1);
+        MvcResult result = mockMvc.perform(get(TIME_PATH)
+                        .header(ClientHeaders.PLATFORM, "h5")
+                        .header(ClientHeaders.APP_VERSION, "1.0.0")
+                        .header(ClientHeaders.DEVICE_ID, deviceId))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath(CODE_PATH, is(ApiCodes.BAD_REQUEST.name())))
+                .andReturn();
+        assertEquals(HttpStatus.BAD_REQUEST.value(), result.getResponse().getStatus());
+    }
+
+    @Test
+    void overlongPlatformIsRejected() throws Exception {
+        String platform = "p".repeat(LoginLimits.PLATFORM_MAX_LENGTH + 1);
+        MvcResult result = mockMvc.perform(get(TIME_PATH)
+                        .header(ClientHeaders.PLATFORM, platform)
+                        .header(ClientHeaders.APP_VERSION, "1.0.0")
+                        .header(ClientHeaders.DEVICE_ID, "device-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath(CODE_PATH, is(ApiCodes.BAD_REQUEST.name())))
+                .andReturn();
+        assertEquals(HttpStatus.BAD_REQUEST.value(), result.getResponse().getStatus());
+    }
+
+    @Test
+    void maxLengthDeviceIdIsAccepted() throws Exception {
+        String deviceId = "d".repeat(LoginLimits.DEVICE_ID_MAX_LENGTH);
+        MvcResult result = mockMvc.perform(get(TIME_PATH)
+                        .header(ClientHeaders.PLATFORM, "h5")
+                        .header(ClientHeaders.APP_VERSION, "1.0.0")
+                        .header(ClientHeaders.DEVICE_ID, deviceId))
                 .andExpect(status().isOk())
                 .andReturn();
         assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
