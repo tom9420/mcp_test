@@ -1,8 +1,9 @@
 # 钱包与流水领域地图
 
-- 基线：`main` = `990360a8dd19ce8d5245a9e9eaeeed28b1dc2c7a`，加上本任务后台内部冻结只读查询。
+- 基线：`main` = `47c43b4156790643a69313e4b51847319288653c`，加上本任务后台内部冻结只读查询。
 - 逻辑库表以 `sql/mysql/V3__wallet_logical.sql`、`V4__wallet_preference.sql` 为准。`reason` 列在当前 V3 中已存在；已有库可用 `V5__wallet_idempotent_reason.sql` 追加。
 - 当前资金写路径读写 `wallet_account`、`wallet_preference`、`wallet_idempotent`、`wallet_ledger`。只读查询另读 `vendor_tx_order`、`game_settle_order`，游戏名另读 `config_db.game_catalog`。
+- 用户银行卡绑定资料在 `user_db` 的 `user_bank_card` 与 `user_bank_card_replace`，不写入 `wallet_xx`。本任务不改资金表、余额或流水。
 
 ---
 

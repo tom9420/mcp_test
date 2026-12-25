@@ -1,6 +1,6 @@
 # 管理后台登录与 RBAC 领域地图
 
-- 基线：`main` = `990360a8dd19ce8d5245a9e9eaeeed28b1dc2c7a`，加上本任务后台用户查询、限制与内部冻结实现。
+- 基线：`main` = `47c43b4156790643a69313e4b51847319288653c`，加上本任务后台用户查询、限制与内部冻结实现。
 - 表结构以 `sql/mysql/V6__admin.sql`、`sql/mysql/V7__auth_config.sql` 与 `sql/mysql/V12__admin_user_permissions.sql` 为准。回滚：先 `R12`，再 `R7`，再 `R6`。Oracle 对照脚本：`sql/oracle/V1__admin.sql` / `R1`、`V2__auth_config.sql` / `R2`、`V7__admin_user_permissions.sql` / `R7`。
 - 运行时仍使用 MySQL。Oracle 脚本只提供双库回滚方案。`V13` 留给并行任务。
 

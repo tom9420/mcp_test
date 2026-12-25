@@ -20,6 +20,7 @@ import org.springframework.util.function.ThrowingSupplier;
         basePackages = {
             "com.gameapi.user.mapper",
             "com.gameapi.user.login.mapper",
+            "com.gameapi.user.bank.mapper",
             "com.gameapi.user.restriction.mapper",
             "com.gameapi.user.admin.mapper"
         },

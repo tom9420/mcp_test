@@ -31,6 +31,7 @@ fi
 
 if mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" -N -e "SHOW DATABASES LIKE 'user_db'" | grep -qx "user_db"; then
   mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" user_db < "$ROOT/sql/mysql/R11__user_restriction.sql"
+  mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" user_db < "$ROOT/sql/mysql/R10__user_bank_card.sql"
   mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" user_db < "$ROOT/sql/mysql/R9__user_login.sql"
   mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" user_db < "$ROOT/sql/mysql/R8__user_register_identity.sql"
   mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" user_db < "$ROOT/sql/mysql/R1__user.sql"
