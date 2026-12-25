@@ -1,0 +1,21 @@
+:root {
+  --color-primary: #1989fa;
+  --color-bg-page: #f7f8fa;
+  --color-bg-surface: #fff;
+  --color-text-primary: #323233;
+  --color-text-secondary: #969799;
+  --color-border-subtle: #ebedf0;
+  --color-success: #07c160;
+  --color-warning: #ff976a;
+  --color-danger: #ee0a24;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --font-size-sm: 12px;
+  --font-size-md: 14px;
+  --font-size-lg: 16px;
+  --radius-sm: 4px;
+  --z-nav: 10;
+}

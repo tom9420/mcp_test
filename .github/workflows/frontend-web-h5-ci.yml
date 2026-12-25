@@ -1,0 +1,37 @@
+name: frontend-web-h5-ci
+
+on:
+  push:
+    paths:
+      - 'frontend/web-h5/**'
+      - '.github/workflows/frontend-web-h5-ci.yml'
+  pull_request:
+    paths:
+      - 'frontend/web-h5/**'
+      - '.github/workflows/frontend-web-h5-ci.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/web-h5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/web-h5/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: Stylelint
+        run: npm run stylelint
+      - name: Type check
+        run: npx vue-tsc --noEmit
+      - name: Vitest
+        run: npm test
+      - name: Production build
+        run: npm run build
