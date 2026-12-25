@@ -1,13 +1,17 @@
 package com.gameapi.boot.api.support;
 
 import com.gameapi.common.enums.WalletCurrency;
+import com.gameapi.common.util.UtcTimes;
 import com.gameapi.wallet.enums.WalletBizType;
 import com.gameapi.wallet.model.dto.WalletFundsCommand;
 import com.gameapi.wallet.model.dto.WalletFundsResult;
+import com.gameapi.wallet.model.dto.WalletLedgerRow;
 import com.gameapi.wallet.model.dto.WalletSnapshot;
 import com.gameapi.wallet.service.WalletFundsErrors;
 import com.gameapi.wallet.service.WalletFundsStore;
 import com.gameapi.wallet.service.WalletStore;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -22,6 +26,7 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
     private final Map<String, MemoryIdem> bizKeys = new ConcurrentHashMap<>();
     private final Map<Long, MemoryHold> holds = new ConcurrentHashMap<>();
     private final AtomicLong ids = new AtomicLong(1L);
+    private InMemoryWalletQueryStore queryStore;
 
     /**
      * 构造内存资金存储。
@@ -31,6 +36,15 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
     public InMemoryWalletFundsStore(WalletStore walletStore) {
         this.walletStore = walletStore;
         this.memoryWalletStore = walletStore instanceof InMemoryWalletStore memory ? memory : null;
+    }
+
+    /**
+     * 绑定只读查询存储，成功非零流水会写入其中。
+     *
+     * @param queryStore 查询存储
+     */
+    public void setQueryStore(InMemoryWalletQueryStore queryStore) {
+        this.queryStore = queryStore;
     }
 
     /**
@@ -196,12 +210,30 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
         if (!command.releaseAction()) {
             bizKeys.put(bizKeyOf(command), row);
         }
+        recordLedger(command, ledgerId, availableOf(after, command.getCurrency()));
         return WalletFundsResult.builder()
                 .ledgerId(ledgerId)
                 .availableAfter(availableOf(after, command.getCurrency()))
                 .lockedScAfter(after.getLockedSc())
                 .holdId(holdId)
                 .build();
+    }
+
+    private void recordLedger(WalletFundsCommand command, Long ledgerId, long availableAfter) {
+        if (queryStore == null || ledgerId == null) {
+            return;
+        }
+        WalletLedgerRow ledger = new WalletLedgerRow();
+        ledger.setLedgerId(ledgerId);
+        ledger.setUserId(command.getUserId());
+        ledger.setCurrency(command.getCurrency().name());
+        ledger.setBizType(command.bizTypeName());
+        ledger.setBizId(command.getBizId());
+        ledger.setDirection(command.directionCode());
+        ledger.setAmount(command.getAmountMinor());
+        ledger.setAvailableAfter(availableAfter);
+        ledger.setCreatedAt(LocalDateTime.ofInstant(UtcTimes.now(), ZoneOffset.UTC));
+        queryStore.addLedger(ledger);
     }
 
     private static WalletSnapshot copy(WalletSnapshot snapshot, long gc, long sc, long locked) {

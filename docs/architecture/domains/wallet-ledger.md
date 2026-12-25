@@ -1,8 +1,8 @@
 # 钱包与流水领域地图
 
-- 基线：`main` = `6ef8149cf147ff8219a180c4248dc2990f3d17a2`，加上本任务注明绑卡资料不在钱包库。
+- 基线：`main` = `990360a8dd19ce8d5245a9e9eaeeed28b1dc2c7a`，加上本任务注明绑卡资料不在钱包库。
 - 逻辑库表以 `sql/mysql/V3__wallet_logical.sql`、`V4__wallet_preference.sql` 为准。`reason` 列在当前 V3 中已存在；已有库可用 `V5__wallet_idempotent_reason.sql` 追加。
-- 当前资金业务只读写 `wallet_account`、`wallet_preference`、`wallet_idempotent`、`wallet_ledger`。V3 中其余表已建，但当前 Java 不访问。
+- 当前资金写路径读写 `wallet_account`、`wallet_preference`、`wallet_idempotent`、`wallet_ledger`。只读查询另读 `vendor_tx_order`、`game_settle_order`，游戏名另读 `config_db.game_catalog`。
 - 用户银行卡绑定资料在 `user_db` 的 `user_bank_card` 与 `user_bank_card_replace`，不写入 `wallet_xx`。本任务不改资金表、余额或流水。
 
 ---
@@ -173,6 +173,14 @@ release 行的 `result_code` 保存 `hold_id`，因此该汇总按用户、方�
 - 鉴权：C 端 Header + Bearer Token
 - 请求：`currency`，只接受 `GC` / `SC`
 - 只改展示币种。若发现余额变化，返回错误。
+
+#### `GET /api/wallet/transactions`
+
+- 鉴权：C 端 Header + Bearer Token。用户只从 Token 取。
+- 默认最近 30 天，最大 90 天，UTC+0。`page` 从 1 起，`pageSize` 默认 20、上限 50。
+- 成功 `data.list[]`：`ledgerId`、`currency`、`type`、`direction`、`amount`、`balanceBefore`、`balanceAfter`、`status`、`createdAt`、`bizId`。
+- 不返回幂等键、`frozenAfter`、Locked SC。零金额成功不写流水，因此不出现在列表。
+- 账户不存在或读取失败：500，`WALLET_SUMMARY_FAILED`，不自动开户。
 
 ### 4.2 四条内部资金接口
 

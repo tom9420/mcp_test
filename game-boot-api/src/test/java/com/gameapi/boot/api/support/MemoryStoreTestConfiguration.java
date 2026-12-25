@@ -11,6 +11,7 @@ import com.gameapi.user.service.VerifyCodeCountStore;
 import com.gameapi.user.service.VerifyCodeSender;
 import com.gameapi.user.service.VerifyCodeStore;
 import com.gameapi.wallet.service.WalletFundsStore;
+import com.gameapi.wallet.service.WalletQueryStore;
 import com.gameapi.wallet.service.WalletStore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -207,7 +208,21 @@ public class MemoryStoreTestConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(WalletFundsStore.class)
-    public WalletFundsStore memoryWalletFundsStore(WalletStore walletStore) {
-        return new InMemoryWalletFundsStore(walletStore);
+    public WalletFundsStore memoryWalletFundsStore(WalletStore walletStore, InMemoryWalletQueryStore queryStore) {
+        InMemoryWalletFundsStore fundsStore = new InMemoryWalletFundsStore(walletStore);
+        fundsStore.setQueryStore(queryStore);
+        return fundsStore;
+    }
+
+    /**
+     * 提供测试用只读查询存储。
+     *
+     * @param walletStore 钱包存储
+     * @return 内存查询存储
+     */
+    @Bean
+    @ConditionalOnMissingBean(WalletQueryStore.class)
+    public InMemoryWalletQueryStore memoryWalletQueryStore(WalletStore walletStore) {
+        return new InMemoryWalletQueryStore(walletStore);
     }
 }
