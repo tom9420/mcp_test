@@ -30,4 +30,65 @@
     FROM wallet_ledger
     WHERE ledger_id = #{ledgerId}
   </select>
+  <sql id="ledgerWhere">
+    WHERE user_id = #{userId}
+      AND created_at &gt;= #{startAt}
+      AND created_at &lt; #{endAt}
+    <if test="currency != null">
+      AND currency = #{currency}
+    </if>
+    <if test="bizType != null">
+      AND biz_type = #{bizType}
+    </if>
+  </sql>
+  <select id="listLedgers" resultType="com.gameapi.wallet.model.dto.WalletLedgerRow">
+    SELECT ledger_id AS ledgerId, user_id AS userId, currency, biz_type AS bizType, biz_id AS bizId,
+           direction, amount, available_after AS availableAfter, created_at AS createdAt
+    FROM wallet_ledger
+    <include refid="ledgerWhere"/>
+    ORDER BY created_at DESC, ledger_id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+  <select id="countLedgers" resultType="long">
+    SELECT COUNT(ledger_id)
+    FROM wallet_ledger
+    <include refid="ledgerWhere"/>
+  </select>
+  <select id="listVendorOrders" resultType="com.gameapi.wallet.model.dto.VendorTxOrderRow">
+    SELECT tx_order_id AS txOrderId, user_id AS userId, game_id AS gameId,
+           vendor_round_id AS vendorRoundId, action, currency, amount, status,
+           wallet_ledger_id AS walletLedgerId, created_at AS createdAt
+    FROM vendor_tx_order
+    WHERE user_id = #{userId}
+      AND created_at &gt;= #{startAt}
+      AND created_at &lt; #{endAt}
+    <if test="gameIds != null and gameIds.size() &gt; 0">
+      AND game_id IN
+      <foreach collection="gameIds" item="gameId" open="(" separator="," close=")">
+        #{gameId}
+      </foreach>
+    </if>
+    ORDER BY created_at DESC, tx_order_id DESC
+    LIMIT #{limit}
+  </select>
+  <select id="listLedgerBalances" resultType="com.gameapi.wallet.model.dto.WalletLedgerBalanceRow">
+    SELECT ledger_id AS ledgerId, currency, direction, amount, available_after AS availableAfter
+    FROM wallet_ledger
+    WHERE user_id = #{userId}
+      AND ledger_id IN
+    <foreach collection="ledgerIds" item="ledgerId" open="(" separator="," close=")">
+      #{ledgerId}
+    </foreach>
+  </select>
+  <select id="listSettleOrders" resultType="com.gameapi.wallet.model.dto.GameSettleOrderRow">
+    SELECT settle_id AS settleId, tx_order_id AS txOrderId, user_id AS userId,
+           vendor_round_id AS vendorRoundId, settle_type AS settleType, amount, status,
+           wallet_ledger_id AS walletLedgerId, created_at AS createdAt
+    FROM game_settle_order
+    WHERE user_id = #{userId}
+      AND created_at &gt;= #{startAt}
+      AND created_at &lt; #{endAt}
+    ORDER BY created_at DESC, settle_id DESC
+    LIMIT #{limit}
+  </select>
 </mapper>

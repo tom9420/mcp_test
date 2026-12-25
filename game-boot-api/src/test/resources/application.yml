@@ -21,6 +21,8 @@ game:
     token-ttl-seconds: 7200
     code-hmac-secret: test-only-code-hmac-secret
     trusted-proxies: ""
+  bank-card:
+    aes-key: YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=
   redis:
     host: ""
   internal:

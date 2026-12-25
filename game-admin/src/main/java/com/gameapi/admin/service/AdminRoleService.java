@@ -82,7 +82,10 @@ public final class AdminRoleService {
         Set<String> allowed = Set.of(
                 AdminPermissionCode.ADMIN_SESSION.code(),
                 AdminPermissionCode.PERMISSION_ROLE_SAVE.code(),
-                AdminPermissionCode.AUTH_CONFIG_SAVE.code());
+                AdminPermissionCode.AUTH_CONFIG_SAVE.code(),
+                AdminPermissionCode.USER_VIEW.code(),
+                AdminPermissionCode.USER_RESTRICT.code(),
+                AdminPermissionCode.INTERNAL_FREEZE_VIEW.code());
         Set<String> unique = new LinkedHashSet<>();
         for (String code : permissionCodes) {
             if (code == null || !allowed.contains(code)) {

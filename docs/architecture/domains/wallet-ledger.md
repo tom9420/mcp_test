@@ -1,8 +1,9 @@
 # 钱包与流水领域地图
 
-- 基线：`main` = `6ef8149cf147ff8219a180c4248dc2990f3d17a2`，加上本任务后台钱包配置、调账与异常队列。
+- 基线：`main` = `cc40a74e165be5c3485e130d9f6086d5aaea48fc`，加上本任务后台钱包配置、调账与异常队列。
 - 逻辑库表以 `sql/mysql/V3__wallet_logical.sql`、`V4__wallet_preference.sql` 为准。`reason` 列在当前 V3 中已存在；已有库可用 `V5__wallet_idempotent_reason.sql` 追加。
-- 当前资金业务只读写 `wallet_account`、`wallet_preference`、`wallet_idempotent`、`wallet_ledger`。V3 中其余表已建，但当前 Java 不访问。
+- 当前资金写路径读写 `wallet_account`、`wallet_preference`、`wallet_idempotent`、`wallet_ledger`。只读查询另读 `vendor_tx_order`、`game_settle_order`，游戏名另读 `config_db.game_catalog`。
+- 用户银行卡绑定资料在 `user_db` 的 `user_bank_card` 与 `user_bank_card_replace`，不写入 `wallet_xx`。
 - 后台钱包配置、调账单、异常队列在 `config_db`，见 `sql/mysql/V13__wallet_admin.sql`。本任务不新建 `wallet_xx` 表。
 
 ---
@@ -23,7 +24,7 @@
 
 ### 2.1 `wallet_account`
 
-Locked SC 存在本表 SC 行的 `frozen` 列，没有单独的 hold 余额表。`REDEEM_HOLD` 与 `ADMIN_HOLD` 共用这一列，但释放按 `biz_type` 隔离：Redeem 释放只认 `REDEEM_HOLD`，人工解冻只认 `ADMIN_HOLD`。
+Locked SC 存在本表 SC 行的 `frozen` 列，没有单独的 hold 余额表。`REDEEM_HOLD` 与 `ADMIN_HOLD` 共用这一列，但释放按 `biz_type` 隔离：Redeem 释放只认 `REDEEM_HOLD`，人工解冻只认 `ADMIN_HOLD`。后台内部冻结金额就是当前 SC `frozen` 合计，提现锁定与人工冻结加在一起，不拆列。
 
 | 列 | 类型 | 约束 |
 |---|---|---|
@@ -168,11 +169,27 @@ release 行的 `result_code` 保存 `hold_id`。汇总按用户、方向 4、成
 - `kycStatus` 当前固定返回 `NONE`。KYC 模块未实现。
 - 本接口仍返回 `lockedScBalance`。个人中心 `GET /api/user/profile/summary` 只读可用 GC/SC，不返回锁定 SC。
 
+#### `GET /admin/user/internal-freeze`
+
+- 鉴权：后台 JWT + `internal_freeze.view`
+- 必须带 `userId`。按该用户设置分片上下文后只读该 `wallet_xx.wallet_idempotent`。
+- 明细来自 `direction` 为 3 或 4 且 `status=2` 的记录。当前类型是 `REDEEM_HOLD` / `REDEEM_RELEASE`。
+- 分页在 SQL 层完成：`COUNT` 后 `LIMIT #{limit} OFFSET #{offset}`。禁止先查出时间窗全量再在内存切片。`status` 过滤按 hold 剩余未释放金额解释，同样在 SQL 中完成。
+- `internalFreeze` 只读当前 SC `frozen`，格式化为两位小数。本接口不调用 hold/release。
+
 #### `POST /api/wallet/switch-currency`
 
 - 鉴权：C 端 Header + Bearer Token
 - 请求：`currency`，只接受 `GC` / `SC`
 - 只改展示币种。若发现余额变化，返回错误。
+
+#### `GET /api/wallet/transactions`
+
+- 鉴权：C 端 Header + Bearer Token。用户只从 Token 取。
+- 默认最近 30 天，最大 90 天，UTC+0。`page` 从 1 起，`pageSize` 默认 20、上限 50。
+- 成功 `data.list[]`：`ledgerId`、`currency`、`type`、`direction`、`amount`、`balanceBefore`、`balanceAfter`、`status`、`createdAt`、`bizId`。
+- 不返回幂等键、`frozenAfter`、Locked SC。零金额成功不写流水，因此不出现在列表。
+- 账户不存在或读取失败：500，`WALLET_SUMMARY_FAILED`，不自动开户。
 
 ### 4.2 四条内部资金接口
 
@@ -338,7 +355,7 @@ release 行的 `result_code` 保存 `hold_id`。汇总按用户、方向 4、成
 | release 请求带 `user_id` | 当前必填，用于分片。 |
 | release 用 `redeem_order_id+release` 做幂等键 | 当前要求调用方显式传 `idempotency_key`。 |
 | 独立 hold 表 | 不存在。hold 记录就是 `wallet_idempotent` 中 `biz_type=REDEEM_HOLD` 或 `ADMIN_HOLD` 的成功行。 |
-| Locked SC 列名 | 账户表列名是 `frozen`，接口字段是 `locked_sc_balance` / 摘要 `lockedScBalance`。 |
+| Locked SC 列名 | 账户表列名是 `frozen`，接口字段是 `locked_sc_balance` / 摘要 `lockedScBalance`。后台详情与内部冻结接口在有权限时返回 `internalFreeze`，值为同一列合计。 |
 | `source_id` 独立列 | 未建。credit / debit 复用 `biz_id`。 |
 | `reason` 进流水 | 未建。只在幂等表。 |
 | 无缝钱包 Bet / Payout / Cancel | 未实现。相关表已建但无业务代码。 |

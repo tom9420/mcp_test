@@ -26,9 +26,10 @@ public final class PlusAdminAuditStore implements AdminAuditStore {
     }
 
     @Override
-    public void insertAudit(AdminAuditRecord record) {
+    public long insertAudit(AdminAuditRecord record) {
         AdminAuditLogEntity entity = new AdminAuditLogEntity();
-        entity.setAuditId(idGenerator.nextId());
+        long auditId = idGenerator.nextId();
+        entity.setAuditId(auditId);
         entity.setOperatorId(record.getOperatorId());
         entity.setAction(record.getAction());
         entity.setReason(record.getReason());
@@ -36,5 +37,6 @@ public final class PlusAdminAuditStore implements AdminAuditStore {
         entity.setAfterValue(record.getAfterValue());
         entity.setCreatedAt(LocalDateTime.ofInstant(UtcTimes.now(), ZoneOffset.UTC));
         auditLogMapper.insert(entity);
+        return auditId;
     }
 }

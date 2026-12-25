@@ -8,6 +8,12 @@ public enum AdminPermissionCode {
     PERMISSION_ROLE_SAVE("permission.role.save"),
     /** 发布登录注册配置。 */
     AUTH_CONFIG_SAVE("auth.config.save"),
+    /** 查询后台用户。 */
+    USER_VIEW("user.view"),
+    /** 施加或解除账号限制。 */
+    USER_RESTRICT("user.restrict"),
+    /** 查看内部冻结金额与明细。 */
+    INTERNAL_FREEZE_VIEW("internal_freeze.view"),
     /** 读取钱包配置。 */
     WALLET_CONFIG_VIEW("wallet.config.view"),
     /** 发布钱包配置。 */

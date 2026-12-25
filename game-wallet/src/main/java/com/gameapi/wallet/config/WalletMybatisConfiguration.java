@@ -23,13 +23,17 @@ import org.springframework.util.function.ThrowingSupplier;
 /** 钱包路由数据源上的 MyBatis-Plus 会话。表名由 DynamicTableNameInnerInterceptor 改写，XML 禁止使用 ${}。 */
 @Configuration
 @ConditionalOnProperty(prefix = WalletDataSourceProperties.PRIMARY0_PREFIX, name = "jdbc-url")
-@MapperScan(basePackages = "com.gameapi.wallet.mapper", sqlSessionFactoryRef = "walletSqlSessionFactory")
+@MapperScan(
+        basePackages = {"com.gameapi.wallet.mapper", "com.gameapi.wallet.freeze.mapper"},
+        sqlSessionFactoryRef = "walletSqlSessionFactory")
 public class WalletMybatisConfiguration {
 
     private static final String TABLE_ACCOUNT = WalletAccountEntity.TABLE_NAME;
     private static final String TABLE_PREFERENCE = WalletPreferenceEntity.TABLE_NAME;
     private static final String TABLE_LEDGER = WalletLedgerEntity.TABLE_NAME;
     private static final String TABLE_IDEMPOTENT = WalletIdempotentEntity.TABLE_NAME;
+    private static final String TABLE_VENDOR_TX = "vendor_tx_order";
+    private static final String TABLE_GAME_SETTLE = "game_settle_order";
 
     /**
      * 创建钱包 SqlSessionFactory。
@@ -68,6 +72,8 @@ public class WalletMybatisConfiguration {
         return TABLE_ACCOUNT.equalsIgnoreCase(tableName)
                 || TABLE_PREFERENCE.equalsIgnoreCase(tableName)
                 || TABLE_LEDGER.equalsIgnoreCase(tableName)
-                || TABLE_IDEMPOTENT.equalsIgnoreCase(tableName);
+                || TABLE_IDEMPOTENT.equalsIgnoreCase(tableName)
+                || TABLE_VENDOR_TX.equalsIgnoreCase(tableName)
+                || TABLE_GAME_SETTLE.equalsIgnoreCase(tableName);
     }
 }

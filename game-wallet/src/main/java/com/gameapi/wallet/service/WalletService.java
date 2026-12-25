@@ -10,6 +10,7 @@ import com.gameapi.wallet.model.dto.WalletSummaryDTO;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.HttpURLConnection;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 
 /** 开通零余额钱包、返回摘要，并在不兑换的前提下切换展示币种。 */
@@ -41,6 +42,23 @@ public class WalletService {
         try {
             return toSummary(walletStore.load(userId));
         } catch (IllegalStateException ex) {
+            throw summaryFailed(ex);
+        }
+    }
+
+    /**
+     * 读取钱包快照。账户不存在时返回空，其它失败整单失败。
+     *
+     * @param userId 用户 ID
+     * @return 快照
+     */
+    public Optional<WalletSnapshot> findSnapshot(long userId) {
+        try {
+            return Optional.of(walletStore.load(userId));
+        } catch (IllegalStateException ex) {
+            if (ApiMessages.WALLET_ACCOUNT_NOT_FOUND.text().equals(ex.getMessage())) {
+                return Optional.empty();
+            }
             throw summaryFailed(ex);
         }
     }

@@ -30,6 +30,8 @@ game:
     token-ttl-seconds: 7200
     code-hmac-secret: ${GAME_AUTH_CODE_HMAC_SECRET:}
     trusted-proxies: ${GAME_AUTH_TRUSTED_PROXIES:}
+  bank-card:
+    aes-key: ${GAME_BANK_CARD_AES_KEY:}
   redis:
     host: ${GAME_REDIS_HOST:}
     port: ${GAME_REDIS_PORT:${REDIS_PORT:6379}}

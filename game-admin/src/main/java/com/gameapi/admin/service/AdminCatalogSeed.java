@@ -19,25 +19,35 @@ final class AdminCatalogSeed {
 
     private static final long SESSION_PERMISSION_ID = 1L;
 
-    private static final long ROLE_SAVE_PERMISSION_ID = 2L;
+    private static final long ROLE_SAVE_PERMISSION_ID = 1L + 1L;
 
-    private static final long AUTH_CONFIG_SAVE_PERMISSION_ID = 3L;
+    private static final long AUTH_CONFIG_SAVE_PERMISSION_ID = ROLE_SAVE_PERMISSION_ID + 1L;
 
-    private static final long WALLET_CONFIG_VIEW_ID = 4L;
+    private static final long USER_VIEW_PERMISSION_ID = AUTH_CONFIG_SAVE_PERMISSION_ID + 1L;
 
-    private static final long WALLET_CONFIG_SAVE_ID = 5L;
+    private static final long USER_RESTRICT_PERMISSION_ID = USER_VIEW_PERMISSION_ID + 1L;
 
-    private static final long WALLET_ADJUST_ID = 6L;
+    private static final long INTERNAL_FREEZE_PERMISSION_ID = USER_RESTRICT_PERMISSION_ID + 1L;
 
-    private static final long WALLET_EXCEPTION_VIEW_ID = 7L;
+    private static final long WALLET_CONFIG_VIEW_ID = INTERNAL_FREEZE_PERMISSION_ID + 1L;
 
-    private static final long WALLET_EXCEPTION_PROCESS_ID = 8L;
+    private static final long WALLET_CONFIG_SAVE_ID = WALLET_CONFIG_VIEW_ID + 1L;
 
-    private static final long OPERATIONS_ROLE_ID = 2L;
+    private static final long WALLET_ADJUST_ID = WALLET_CONFIG_SAVE_ID + 1L;
 
-    private static final long FINANCE_ROLE_ID = 4L;
+    private static final long WALLET_EXCEPTION_VIEW_ID = WALLET_ADJUST_ID + 1L;
 
-    private static final long READONLY_AUDIT_ROLE_ID = 7L;
+    private static final long WALLET_EXCEPTION_PROCESS_ID = WALLET_EXCEPTION_VIEW_ID + 1L;
+
+    private static final long OPERATIONS_ROLE_ID = 1L + 1L;
+
+    private static final long CUSTOMER_SERVICE_ROLE_ID = OPERATIONS_ROLE_ID + 1L;
+
+    private static final long FINANCE_ROLE_ID = CUSTOMER_SERVICE_ROLE_ID + 1L;
+
+    private static final long RISK_ROLE_ID = FINANCE_ROLE_ID + 1L;
+
+    private static final long READONLY_AUDIT_ROLE_ID = RISK_ROLE_ID + 1L + 1L;
 
     private final AdminRoleMapper roleMapper;
     private final AdminPermissionMapper permissionMapper;
@@ -58,21 +68,20 @@ final class AdminCatalogSeed {
             insertRoleIfMissing(roleId, roleCode, now);
             roleId++;
         }
-        ensureCorePermissions(now);
-        ensureWalletPermissions(now);
+        ensurePermissions(now);
         grantDefaults();
         for (long id = 1L; id <= AdminRoleCode.values().length; id++) {
             ensureRolePermission(id, SESSION_PERMISSION_ID);
         }
     }
 
-    private void ensureCorePermissions(LocalDateTime now) {
+    private void ensurePermissions(LocalDateTime now) {
         ensurePermission(SESSION_PERMISSION_ID, AdminPermissionCode.ADMIN_SESSION.code(), now);
         ensurePermission(ROLE_SAVE_PERMISSION_ID, AdminPermissionCode.PERMISSION_ROLE_SAVE.code(), now);
         ensurePermission(AUTH_CONFIG_SAVE_PERMISSION_ID, AdminPermissionCode.AUTH_CONFIG_SAVE.code(), now);
-    }
-
-    private void ensureWalletPermissions(LocalDateTime now) {
+        ensurePermission(USER_VIEW_PERMISSION_ID, AdminPermissionCode.USER_VIEW.code(), now);
+        ensurePermission(USER_RESTRICT_PERMISSION_ID, AdminPermissionCode.USER_RESTRICT.code(), now);
+        ensurePermission(INTERNAL_FREEZE_PERMISSION_ID, AdminPermissionCode.INTERNAL_FREEZE_VIEW.code(), now);
         ensurePermission(WALLET_CONFIG_VIEW_ID, AdminPermissionCode.WALLET_CONFIG_VIEW.code(), now);
         ensurePermission(WALLET_CONFIG_SAVE_ID, AdminPermissionCode.WALLET_CONFIG_SAVE.code(), now);
         ensurePermission(WALLET_ADJUST_ID, AdminPermissionCode.WALLET_ADJUST.code(), now);
@@ -89,6 +98,7 @@ final class AdminCatalogSeed {
         ensureRolePermission(OPERATIONS_ROLE_ID, AUTH_CONFIG_SAVE_PERMISSION_ID);
         ensureRolePermission(READONLY_AUDIT_ROLE_ID, WALLET_CONFIG_VIEW_ID);
         ensureRolePermission(READONLY_AUDIT_ROLE_ID, WALLET_EXCEPTION_VIEW_ID);
+        grantUserPermissions();
     }
 
     private void grantWalletAll(long roleId) {
@@ -97,6 +107,22 @@ final class AdminCatalogSeed {
         ensureRolePermission(roleId, WALLET_ADJUST_ID);
         ensureRolePermission(roleId, WALLET_EXCEPTION_VIEW_ID);
         ensureRolePermission(roleId, WALLET_EXCEPTION_PROCESS_ID);
+    }
+
+    private void grantUserPermissions() {
+        ensureRolePermission(SUPER_ADMIN_ROLE_ID, USER_VIEW_PERMISSION_ID);
+        ensureRolePermission(SUPER_ADMIN_ROLE_ID, USER_RESTRICT_PERMISSION_ID);
+        ensureRolePermission(SUPER_ADMIN_ROLE_ID, INTERNAL_FREEZE_PERMISSION_ID);
+        ensureRolePermission(OPERATIONS_ROLE_ID, USER_VIEW_PERMISSION_ID);
+        ensureRolePermission(CUSTOMER_SERVICE_ROLE_ID, USER_VIEW_PERMISSION_ID);
+        ensureRolePermission(CUSTOMER_SERVICE_ROLE_ID, USER_RESTRICT_PERMISSION_ID);
+        ensureRolePermission(FINANCE_ROLE_ID, USER_VIEW_PERMISSION_ID);
+        ensureRolePermission(FINANCE_ROLE_ID, INTERNAL_FREEZE_PERMISSION_ID);
+        ensureRolePermission(RISK_ROLE_ID, USER_VIEW_PERMISSION_ID);
+        ensureRolePermission(RISK_ROLE_ID, USER_RESTRICT_PERMISSION_ID);
+        ensureRolePermission(RISK_ROLE_ID, INTERNAL_FREEZE_PERMISSION_ID);
+        ensureRolePermission(READONLY_AUDIT_ROLE_ID, USER_VIEW_PERMISSION_ID);
+        ensureRolePermission(READONLY_AUDIT_ROLE_ID, INTERNAL_FREEZE_PERMISSION_ID);
     }
 
     private void insertRoleIfMissing(long roleId, AdminRoleCode roleCode, LocalDateTime now) {

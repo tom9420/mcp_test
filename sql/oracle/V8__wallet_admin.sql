@@ -78,25 +78,25 @@ INSERT INTO wallet_config (config_key, config_value, value_type, readonly_flag, 
   VALUES ('kycRequiredForRedeem', 'true', 'BOOL', 1, 1, SYSTIMESTAMP);
 
 INSERT INTO admin_permission (permission_id, permission_code, created_at)
-  VALUES (4, 'wallet.config.view', SYSTIMESTAMP);
+  VALUES (7, 'wallet.config.view', SYSTIMESTAMP);
 INSERT INTO admin_permission (permission_id, permission_code, created_at)
-  VALUES (5, 'wallet.config.save', SYSTIMESTAMP);
+  VALUES (8, 'wallet.config.save', SYSTIMESTAMP);
 INSERT INTO admin_permission (permission_id, permission_code, created_at)
-  VALUES (6, 'wallet.adjust', SYSTIMESTAMP);
+  VALUES (9, 'wallet.adjust', SYSTIMESTAMP);
 INSERT INTO admin_permission (permission_id, permission_code, created_at)
-  VALUES (7, 'wallet.exception.view', SYSTIMESTAMP);
+  VALUES (10, 'wallet.exception.view', SYSTIMESTAMP);
 INSERT INTO admin_permission (permission_id, permission_code, created_at)
-  VALUES (8, 'wallet.exception.process', SYSTIMESTAMP);
+  VALUES (11, 'wallet.exception.process', SYSTIMESTAMP);
 
-INSERT INTO admin_role_permission (role_id, permission_id) VALUES (1, 4);
-INSERT INTO admin_role_permission (role_id, permission_id) VALUES (1, 5);
-INSERT INTO admin_role_permission (role_id, permission_id) VALUES (1, 6);
 INSERT INTO admin_role_permission (role_id, permission_id) VALUES (1, 7);
 INSERT INTO admin_role_permission (role_id, permission_id) VALUES (1, 8);
-INSERT INTO admin_role_permission (role_id, permission_id) VALUES (4, 4);
-INSERT INTO admin_role_permission (role_id, permission_id) VALUES (4, 5);
-INSERT INTO admin_role_permission (role_id, permission_id) VALUES (4, 6);
+INSERT INTO admin_role_permission (role_id, permission_id) VALUES (1, 9);
+INSERT INTO admin_role_permission (role_id, permission_id) VALUES (1, 10);
+INSERT INTO admin_role_permission (role_id, permission_id) VALUES (1, 11);
 INSERT INTO admin_role_permission (role_id, permission_id) VALUES (4, 7);
 INSERT INTO admin_role_permission (role_id, permission_id) VALUES (4, 8);
-INSERT INTO admin_role_permission (role_id, permission_id) VALUES (7, 4);
+INSERT INTO admin_role_permission (role_id, permission_id) VALUES (4, 9);
+INSERT INTO admin_role_permission (role_id, permission_id) VALUES (4, 10);
+INSERT INTO admin_role_permission (role_id, permission_id) VALUES (4, 11);
 INSERT INTO admin_role_permission (role_id, permission_id) VALUES (7, 7);
+INSERT INTO admin_role_permission (role_id, permission_id) VALUES (7, 10);

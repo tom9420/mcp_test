@@ -41,6 +41,7 @@ public final class InMemoryUserStore implements UserStore, UserLoginAccountStore
     private final Map<Long, LoginAccountDTO> identities = new ConcurrentHashMap<>();
     private final Map<Long, String> registerMethods = new ConcurrentHashMap<>();
     private final Map<Long, LocalDateTime> passwordUpdatedAt = new ConcurrentHashMap<>();
+    private final Map<Long, LocalDateTime> createdAt = new ConcurrentHashMap<>();
 
     /** 清空内存用户，避免用例互相污染。 */
     public void reset() {
@@ -52,6 +53,7 @@ public final class InMemoryUserStore implements UserStore, UserLoginAccountStore
         identities.clear();
         registerMethods.clear();
         passwordUpdatedAt.clear();
+        createdAt.clear();
     }
 
     /**
@@ -71,6 +73,7 @@ public final class InMemoryUserStore implements UserStore, UserLoginAccountStore
         long userId = ids.incrementAndGet();
         UserRecord record = new UserRecord(userId, loginName, AccountStatus.NORMAL.code());
         users.put(userId, record);
+        createdAt.put(userId, utcNow());
         loginIndex.put(loginName, userId);
         identities.put(
                 userId,
@@ -112,6 +115,7 @@ public final class InMemoryUserStore implements UserStore, UserLoginAccountStore
         loginIndex.put(loginName, userId);
         UserRecord record = new UserRecord(userId, loginName, AccountStatus.NORMAL.code());
         users.put(userId, record);
+        createdAt.put(userId, utcNow());
         if (command.getRegisterMethod() == RegisterMethod.PHONE) {
             phoneIndex.put(command.getCountryCode() + ":" + command.getPhone(), userId);
             identities.put(
@@ -191,6 +195,7 @@ public final class InMemoryUserStore implements UserStore, UserLoginAccountStore
         loginIndex.put(loginName, userId);
         UserRecord record = new UserRecord(userId, loginName, AccountStatus.NORMAL.code());
         users.put(userId, record);
+        createdAt.put(userId, utcNow());
         identities.put(
                 userId,
                 LoginAccountDTO.builder()
@@ -259,6 +264,64 @@ public final class InMemoryUserStore implements UserStore, UserLoginAccountStore
                         .countryCode(countryCode)
                         .phone(phone)
                         .email(current.getEmail())
+                        .registerMethod(current.getRegisterMethod())
+                        .build());
+    }
+
+    /**
+     * 将测试账号标为不可用，便于覆盖状态门禁。
+     *
+     * @param userId 用户 ID
+     */
+    /**
+     * 返回注册时间。
+     *
+     * @param userId 用户 ID
+     * @return 注册时间
+     */
+    public LocalDateTime createdAt(long userId) {
+        return createdAt.get(userId);
+    }
+
+    /**
+     * 返回全部登录身份，供后台列表测试使用。
+     *
+     * @return 身份快照
+     */
+    public Map<Long, LoginAccountDTO> identities() {
+        return Map.copyOf(identities);
+    }
+
+    /**
+     * 返回注册方式。
+     *
+     * @param userId 用户 ID
+     * @return 注册方式
+     */
+    public String registerMethod(long userId) {
+        return registerMethods.get(userId);
+    }
+
+    /**
+     * 给测试账号写入邮箱，便于后台按邮箱查询。
+     *
+     * @param userId 用户 ID
+     * @param email 小写邮箱
+     */
+    public void bindEmail(long userId, String email) {
+        LoginAccountDTO current = identities.get(userId);
+        if (current == null) {
+            throw LoginFaults.accountNotFound();
+        }
+        emailIndex.put(email, userId);
+        identities.put(
+                userId,
+                LoginAccountDTO.builder()
+                        .userId(current.getUserId())
+                        .status(current.getStatus())
+                        .countryCode(current.getCountryCode())
+                        .phone(current.getPhone())
+                        .email(email)
                         .registerMethod(current.getRegisterMethod())
                         .build());
     }

@@ -14,6 +14,7 @@ import com.gameapi.user.service.PasswordProofStore;
 import com.gameapi.user.service.PhoneBindService;
 import com.gameapi.user.service.PostLoginCheckService;
 import com.gameapi.user.service.UserLoginAccountStore;
+import com.gameapi.user.service.UserLoginRestrictionGuard;
 import com.gameapi.user.service.UserProfileQueryService;
 import com.gameapi.user.service.UserProfileQueryStore;
 import com.gameapi.user.service.UserStore;
@@ -33,6 +34,7 @@ public class LoginServiceConfiguration {
      * @param loginAccountStore 登录身份存储
      * @param loginStore 登录存储
      * @param accessTokenService Token 服务
+     * @param loginRestrictionGuard 登录限制守卫
      * @return 登录会话服务
      */
     @Bean
@@ -40,8 +42,10 @@ public class LoginServiceConfiguration {
             UserStore userStore,
             UserLoginAccountStore loginAccountStore,
             LoginStore loginStore,
-            AccessTokenService accessTokenService) {
-        return new LoginSessionService(userStore, loginAccountStore, loginStore, accessTokenService);
+            AccessTokenService accessTokenService,
+            UserLoginRestrictionGuard loginRestrictionGuard) {
+        return new LoginSessionService(
+                userStore, loginAccountStore, loginStore, accessTokenService, loginRestrictionGuard);
     }
 
     /**

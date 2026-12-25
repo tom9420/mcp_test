@@ -73,13 +73,13 @@ INSERT INTO wallet_config (config_key, config_value, value_type, readonly_flag, 
   ('kycRequiredForRedeem', 'true', 'BOOL', 1, 1, UTC_TIMESTAMP(3));
 
 INSERT INTO admin_permission (permission_id, permission_code, created_at) VALUES
-  (4, 'wallet.config.view', UTC_TIMESTAMP(3)),
-  (5, 'wallet.config.save', UTC_TIMESTAMP(3)),
-  (6, 'wallet.adjust', UTC_TIMESTAMP(3)),
-  (7, 'wallet.exception.view', UTC_TIMESTAMP(3)),
-  (8, 'wallet.exception.process', UTC_TIMESTAMP(3));
+  (7, 'wallet.config.view', UTC_TIMESTAMP(3)),
+  (8, 'wallet.config.save', UTC_TIMESTAMP(3)),
+  (9, 'wallet.adjust', UTC_TIMESTAMP(3)),
+  (10, 'wallet.exception.view', UTC_TIMESTAMP(3)),
+  (11, 'wallet.exception.process', UTC_TIMESTAMP(3));
 
 INSERT INTO admin_role_permission (role_id, permission_id) VALUES
-  (1, 4), (1, 5), (1, 6), (1, 7), (1, 8),
-  (4, 4), (4, 5), (4, 6), (4, 7), (4, 8),
-  (7, 4), (7, 7);
+  (1, 7), (1, 8), (1, 9), (1, 10), (1, 11),
+  (4, 7), (4, 8), (4, 9), (4, 10), (4, 11),
+  (7, 7), (7, 10);

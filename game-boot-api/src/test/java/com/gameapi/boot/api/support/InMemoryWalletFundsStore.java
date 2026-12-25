@@ -1,15 +1,25 @@
 package com.gameapi.boot.api.support;
 
 import com.gameapi.common.enums.WalletCurrency;
+import com.gameapi.common.util.UtcTimes;
+import com.gameapi.wallet.enums.WalletBizType;
+import com.gameapi.wallet.model.dto.WalletFreezeQueryDTO;
+import com.gameapi.wallet.model.dto.WalletFreezeRowDTO;
 import com.gameapi.wallet.model.dto.WalletFundsCommand;
 import com.gameapi.wallet.model.dto.WalletFundsResult;
+import com.gameapi.wallet.model.dto.WalletLedgerRow;
 import com.gameapi.wallet.model.dto.WalletSnapshot;
 import com.gameapi.wallet.service.WalletFundsErrors;
 import com.gameapi.wallet.service.WalletFundsStore;
 import com.gameapi.wallet.service.WalletStore;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** 测试用内存资金存储。 */
@@ -21,6 +31,8 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
     private final Map<String, MemoryIdem> bizKeys = new ConcurrentHashMap<>();
     private final Map<Long, MemoryHold> holds = new ConcurrentHashMap<>();
     private final AtomicLong ids = new AtomicLong(1L);
+    private final Map<Long, List<WalletFreezeRowDTO>> freezeRows = new ConcurrentHashMap<>();
+    private InMemoryWalletQueryStore queryStore;
 
     /**
      * 构造内存资金存储。
@@ -30,6 +42,15 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
     public InMemoryWalletFundsStore(WalletStore walletStore) {
         this.walletStore = walletStore;
         this.memoryWalletStore = walletStore instanceof InMemoryWalletStore memory ? memory : null;
+    }
+
+    /**
+     * 绑定只读查询存储，成功非零流水会写入其中。
+     *
+     * @param queryStore 查询存储
+     */
+    public void setQueryStore(InMemoryWalletQueryStore queryStore) {
+        this.queryStore = queryStore;
     }
 
     /**
@@ -197,12 +218,84 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
         if (!command.releaseAction()) {
             bizKeys.put(bizKeyOf(command), row);
         }
+        recordFreeze(command, holdId);
+        recordLedger(command, ledgerId, availableOf(after, command.getCurrency()));
         return WalletFundsResult.builder()
                 .ledgerId(ledgerId)
                 .availableAfter(availableOf(after, command.getCurrency()))
                 .lockedScAfter(after.getLockedSc())
                 .holdId(holdId)
                 .build();
+    }
+
+    /**
+     * 读取时间窗内的冻结与解冻记录。
+     *
+     * @param query 查询条件
+     * @return 记录
+     */
+    public List<WalletFreezeRowDTO> listHoldRelease(WalletFreezeQueryDTO query) {
+        List<WalletFreezeRowDTO> rows = freezeRows.getOrDefault(query.getUserId(), List.of());
+        List<WalletFreezeRowDTO> filtered = new ArrayList<>();
+        for (WalletFreezeRowDTO row : rows) {
+            if (inWindow(row, query)) {
+                filtered.add(row);
+            }
+        }
+        return List.copyOf(filtered);
+    }
+
+    private void recordFreeze(WalletFundsCommand command, Long holdId) {
+        if (!freezeBizType(command.getBizType())) {
+            return;
+        }
+        long id = holdId == null ? ids.getAndIncrement() : holdId;
+        if (command.getBizType() == WalletBizType.REDEEM_RELEASE
+                || command.getBizType() == WalletBizType.ADMIN_RELEASE) {
+            id = ids.getAndIncrement();
+        }
+        freezeRows
+                .computeIfAbsent(command.getUserId(), key -> new CopyOnWriteArrayList<>())
+                .add(WalletFreezeRowDTO.builder()
+                        .id(id)
+                        .bizType(command.bizTypeName())
+                        .bizId(command.getBizId())
+                        .resultCode(command.getHoldId() == null ? null : Long.toString(command.getHoldId()))
+                        .amount(command.getAmountMinor())
+                        .direction(command.directionCode())
+                        .reason(command.getReason())
+                        .createdAt(LocalDateTime.ofInstant(UtcTimes.now(), ZoneOffset.UTC))
+                        .build());
+    }
+
+    private static boolean freezeBizType(WalletBizType bizType) {
+        return bizType == WalletBizType.REDEEM_HOLD
+                || bizType == WalletBizType.REDEEM_RELEASE
+                || bizType == WalletBizType.ADMIN_HOLD
+                || bizType == WalletBizType.ADMIN_RELEASE;
+    }
+
+    private static boolean inWindow(WalletFreezeRowDTO row, WalletFreezeQueryDTO query) {
+        return row.getCreatedAt() != null
+                && !row.getCreatedAt().isBefore(query.getStartAt())
+                && row.getCreatedAt().isBefore(query.getEndAt());
+    }
+
+    private void recordLedger(WalletFundsCommand command, Long ledgerId, long availableAfter) {
+        if (queryStore == null || ledgerId == null) {
+            return;
+        }
+        WalletLedgerRow ledger = new WalletLedgerRow();
+        ledger.setLedgerId(ledgerId);
+        ledger.setUserId(command.getUserId());
+        ledger.setCurrency(command.getCurrency().name());
+        ledger.setBizType(command.bizTypeName());
+        ledger.setBizId(command.getBizId());
+        ledger.setDirection(command.directionCode());
+        ledger.setAmount(command.getAmountMinor());
+        ledger.setAvailableAfter(availableAfter);
+        ledger.setCreatedAt(LocalDateTime.ofInstant(UtcTimes.now(), ZoneOffset.UTC));
+        queryStore.addLedger(ledger);
     }
 
     private static WalletSnapshot copy(WalletSnapshot snapshot, long gc, long sc, long locked) {
