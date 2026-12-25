@@ -29,6 +29,16 @@ final class AdminCatalogSeed {
 
     private static final long INTERNAL_FREEZE_PERMISSION_ID = USER_RESTRICT_PERMISSION_ID + 1L;
 
+    private static final long WALLET_CONFIG_VIEW_ID = INTERNAL_FREEZE_PERMISSION_ID + 1L;
+
+    private static final long WALLET_CONFIG_SAVE_ID = WALLET_CONFIG_VIEW_ID + 1L;
+
+    private static final long WALLET_ADJUST_ID = WALLET_CONFIG_SAVE_ID + 1L;
+
+    private static final long WALLET_EXCEPTION_VIEW_ID = WALLET_ADJUST_ID + 1L;
+
+    private static final long WALLET_EXCEPTION_PROCESS_ID = WALLET_EXCEPTION_VIEW_ID + 1L;
+
     private static final long OPERATIONS_ROLE_ID = 1L + 1L;
 
     private static final long CUSTOMER_SERVICE_ROLE_ID = OPERATIONS_ROLE_ID + 1L;
@@ -58,48 +68,61 @@ final class AdminCatalogSeed {
             insertRoleIfMissing(roleId, roleCode, now);
             roleId++;
         }
+        ensurePermissions(now);
+        grantDefaults();
+        for (long id = 1L; id <= AdminRoleCode.values().length; id++) {
+            ensureRolePermission(id, SESSION_PERMISSION_ID);
+        }
+    }
+
+    private void ensurePermissions(LocalDateTime now) {
         ensurePermission(SESSION_PERMISSION_ID, AdminPermissionCode.ADMIN_SESSION.code(), now);
         ensurePermission(ROLE_SAVE_PERMISSION_ID, AdminPermissionCode.PERMISSION_ROLE_SAVE.code(), now);
         ensurePermission(AUTH_CONFIG_SAVE_PERMISSION_ID, AdminPermissionCode.AUTH_CONFIG_SAVE.code(), now);
         ensurePermission(USER_VIEW_PERMISSION_ID, AdminPermissionCode.USER_VIEW.code(), now);
         ensurePermission(USER_RESTRICT_PERMISSION_ID, AdminPermissionCode.USER_RESTRICT.code(), now);
         ensurePermission(INTERNAL_FREEZE_PERMISSION_ID, AdminPermissionCode.INTERNAL_FREEZE_VIEW.code(), now);
+        ensurePermission(WALLET_CONFIG_VIEW_ID, AdminPermissionCode.WALLET_CONFIG_VIEW.code(), now);
+        ensurePermission(WALLET_CONFIG_SAVE_ID, AdminPermissionCode.WALLET_CONFIG_SAVE.code(), now);
+        ensurePermission(WALLET_ADJUST_ID, AdminPermissionCode.WALLET_ADJUST.code(), now);
+        ensurePermission(WALLET_EXCEPTION_VIEW_ID, AdminPermissionCode.WALLET_EXCEPTION_VIEW.code(), now);
+        ensurePermission(WALLET_EXCEPTION_PROCESS_ID, AdminPermissionCode.WALLET_EXCEPTION_PROCESS.code(), now);
+    }
+
+    private void grantDefaults() {
         ensureRolePermission(SUPER_ADMIN_ROLE_ID, SESSION_PERMISSION_ID);
         ensureRolePermission(SUPER_ADMIN_ROLE_ID, ROLE_SAVE_PERMISSION_ID);
         ensureRolePermission(SUPER_ADMIN_ROLE_ID, AUTH_CONFIG_SAVE_PERMISSION_ID);
+        grantWalletAll(SUPER_ADMIN_ROLE_ID);
+        grantWalletAll(FINANCE_ROLE_ID);
         ensureRolePermission(OPERATIONS_ROLE_ID, AUTH_CONFIG_SAVE_PERMISSION_ID);
+        ensureRolePermission(READONLY_AUDIT_ROLE_ID, WALLET_CONFIG_VIEW_ID);
+        ensureRolePermission(READONLY_AUDIT_ROLE_ID, WALLET_EXCEPTION_VIEW_ID);
         grantUserPermissions();
-        for (long id = ROLE_SAVE_PERMISSION_ID; id <= AdminRoleCode.values().length; id++) {
-            ensureRolePermission(id, SESSION_PERMISSION_ID);
-        }
+    }
+
+    private void grantWalletAll(long roleId) {
+        ensureRolePermission(roleId, WALLET_CONFIG_VIEW_ID);
+        ensureRolePermission(roleId, WALLET_CONFIG_SAVE_ID);
+        ensureRolePermission(roleId, WALLET_ADJUST_ID);
+        ensureRolePermission(roleId, WALLET_EXCEPTION_VIEW_ID);
+        ensureRolePermission(roleId, WALLET_EXCEPTION_PROCESS_ID);
     }
 
     private void grantUserPermissions() {
-        grantView(SUPER_ADMIN_ROLE_ID);
-        grantRestrict(SUPER_ADMIN_ROLE_ID);
-        grantFreeze(SUPER_ADMIN_ROLE_ID);
-        grantView(OPERATIONS_ROLE_ID);
-        grantView(CUSTOMER_SERVICE_ROLE_ID);
-        grantRestrict(CUSTOMER_SERVICE_ROLE_ID);
-        grantView(FINANCE_ROLE_ID);
-        grantFreeze(FINANCE_ROLE_ID);
-        grantView(RISK_ROLE_ID);
-        grantRestrict(RISK_ROLE_ID);
-        grantFreeze(RISK_ROLE_ID);
-        grantView(READONLY_AUDIT_ROLE_ID);
-        grantFreeze(READONLY_AUDIT_ROLE_ID);
-    }
-
-    private void grantView(long roleId) {
-        ensureRolePermission(roleId, USER_VIEW_PERMISSION_ID);
-    }
-
-    private void grantRestrict(long roleId) {
-        ensureRolePermission(roleId, USER_RESTRICT_PERMISSION_ID);
-    }
-
-    private void grantFreeze(long roleId) {
-        ensureRolePermission(roleId, INTERNAL_FREEZE_PERMISSION_ID);
+        ensureRolePermission(SUPER_ADMIN_ROLE_ID, USER_VIEW_PERMISSION_ID);
+        ensureRolePermission(SUPER_ADMIN_ROLE_ID, USER_RESTRICT_PERMISSION_ID);
+        ensureRolePermission(SUPER_ADMIN_ROLE_ID, INTERNAL_FREEZE_PERMISSION_ID);
+        ensureRolePermission(OPERATIONS_ROLE_ID, USER_VIEW_PERMISSION_ID);
+        ensureRolePermission(CUSTOMER_SERVICE_ROLE_ID, USER_VIEW_PERMISSION_ID);
+        ensureRolePermission(CUSTOMER_SERVICE_ROLE_ID, USER_RESTRICT_PERMISSION_ID);
+        ensureRolePermission(FINANCE_ROLE_ID, USER_VIEW_PERMISSION_ID);
+        ensureRolePermission(FINANCE_ROLE_ID, INTERNAL_FREEZE_PERMISSION_ID);
+        ensureRolePermission(RISK_ROLE_ID, USER_VIEW_PERMISSION_ID);
+        ensureRolePermission(RISK_ROLE_ID, USER_RESTRICT_PERMISSION_ID);
+        ensureRolePermission(RISK_ROLE_ID, INTERNAL_FREEZE_PERMISSION_ID);
+        ensureRolePermission(READONLY_AUDIT_ROLE_ID, USER_VIEW_PERMISSION_ID);
+        ensureRolePermission(READONLY_AUDIT_ROLE_ID, INTERNAL_FREEZE_PERMISSION_ID);
     }
 
     private void insertRoleIfMissing(long roleId, AdminRoleCode roleCode, LocalDateTime now) {

@@ -1,8 +1,9 @@
 # 管理后台登录与 RBAC 领域地图
 
-- 基线：`main` = `47c43b4156790643a69313e4b51847319288653c`，加上本任务后台用户查询、限制与内部冻结实现。
+- 基线：`main` = `cc40a74e165be5c3485e130d9f6086d5aaea48fc`，加上本任务后台钱包配置、调账与异常队列。
 - 表结构以 `sql/mysql/V6__admin.sql`、`sql/mysql/V7__auth_config.sql` 与 `sql/mysql/V12__admin_user_permissions.sql` 为准。回滚：先 `R12`，再 `R7`，再 `R6`。Oracle 对照脚本：`sql/oracle/V1__admin.sql` / `R1`、`V2__auth_config.sql` / `R2`、`V7__admin_user_permissions.sql` / `R7`。
-- 运行时仍使用 MySQL。Oracle 脚本只提供双库回滚方案。`V13` 留给并行任务。
+- 钱包配置、调账单、异常队列以 `sql/mysql/V13__wallet_admin.sql` 为准。回滚：`sql/mysql/R13__wallet_admin.sql`。Oracle 对照：`sql/oracle/V8__wallet_admin.sql`、`sql/oracle/R8__wallet_admin.sql`。钱包后台权限 ID 为 `7–11`，避开 `V12` 已占用的 `4–6`。
+- 运行时仍使用 MySQL。Oracle 脚本只提供双库回滚方案。
 
 ---
 
@@ -10,7 +11,7 @@
 
 后台表全部在 `config_db`，与 C 端 `user_db` 分离。后台操作员不写入 `user_account`。
 
-初始化：`scripts/init-logical-dbs.sh` 对 `config_db` 依次执行 `V6__admin.sql`、`V7__auth_config.sql` 与 `V12__admin_user_permissions.sql`。
+初始化：`scripts/init-logical-dbs.sh` 对 `config_db` 依次执行 `V6__admin.sql`、`V7__auth_config.sql`、`V12__admin_user_permissions.sql` 与 `V13__wallet_admin.sql`。
 
 ---
 
@@ -47,7 +48,7 @@
 | `PRIMARY KEY` | `(permission_id)` |
 | `UNIQUE KEY uk_permission_code` | `(permission_code)` |
 
-权限码：`admin.session`、`permission.role.save`、`auth.config.save`、`user.view`、`user.restrict`、`internal_freeze.view`。`auth.config.save` 由 `sql/mysql/V7__auth_config.sql` 追加，默认授予 `SUPER_ADMIN` 与 `OPERATIONS`。用户相关权限由 `V12__admin_user_permissions.sql` 追加：`SUPER_ADMIN` 三个都给；`CUSTOMER_SERVICE` 给 `user.view` 与 `user.restrict`；`RISK` 三个都给；`FINANCE` 给 `user.view` 与 `internal_freeze.view`；`OPERATIONS` 给 `user.view`；`READONLY_AUDIT` 给 `user.view` 与 `internal_freeze.view`；`CHANNEL_OPERATIONS` 不给。
+权限码：`admin.session`、`permission.role.save`、`auth.config.save`、`user.view`、`user.restrict`、`internal_freeze.view`、`wallet.config.view`、`wallet.config.save`、`wallet.adjust`、`wallet.exception.view`、`wallet.exception.process`。`auth.config.save` 由 `sql/mysql/V7__auth_config.sql` 追加，默认授予 `SUPER_ADMIN` 与 `OPERATIONS`。用户相关权限由 `V12__admin_user_permissions.sql` 追加，权限 ID 为 `4–6`：`SUPER_ADMIN` 三个都给；`CUSTOMER_SERVICE` 给 `user.view` 与 `user.restrict`；`RISK` 三个都给；`FINANCE` 给 `user.view` 与 `internal_freeze.view`；`OPERATIONS` 给 `user.view`；`READONLY_AUDIT` 给 `user.view` 与 `internal_freeze.view`；`CHANNEL_OPERATIONS` 不给。钱包权限由 `V13__wallet_admin.sql` 追加，权限 ID 为 `7–11`：`SUPER_ADMIN` 与 `FINANCE` 授予全部五项，`READONLY_AUDIT` 只授予两个 view。
 
 ### 2.3 `admin_role_permission`
 
@@ -114,7 +115,7 @@
 | `PRIMARY KEY` | `(audit_id)` |
 | `KEY idx_operator_created` | `(operator_id, created_at)` |
 
-角色权限保存、登录注册配置发布与账号限制都会写入审计。不提供审计查询接口。限制先提交用户库，再写 `config_db` 审计；两库不能同事务。审计失败返回 500，限制保持已提交，重试按状态机收敛。
+角色权限保存、登录注册配置发布、账号限制、钱包配置发布、人工调账与异常处理都会写入审计。不提供审计查询接口。限制先提交用户库，再写 `config_db` 审计；两库不能同事务。审计失败返回 500，限制保持已提交，重试按状态机收敛。
 
 ### 2.7 `auth_config`
 
@@ -135,13 +136,34 @@
 
 一行一个配置键。可写项：方式开关、验证码频控、协议版本。固定规则只读。
 
+### 2.8 `wallet_config`
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `config_key` | `VARCHAR(64) NOT NULL` | 主键 |
+| `config_value` | `VARCHAR(255) NOT NULL` | |
+| `value_type` | `VARCHAR(16) NOT NULL` | `BOOL` / `INT` / `DECIMAL` / `STRING` |
+| `readonly_flag` | `TINYINT NOT NULL DEFAULT 0` | 1 固定只读 |
+| `config_version` | `INT NOT NULL DEFAULT 1` | |
+| `updated_at` | `DATETIME(3) NOT NULL` | |
+
+可写项：`minRedeemSc`、`pendingRedeemMax`。固定只读：`gcIntegerOnly`、`scScale`、`gcScConvertible`、`negativeBalanceForbidden`、`kycRequiredForRedeem`。
+
+### 2.9 `wallet_adjust`
+
+人工调账单，只追加不删除。`UNIQUE KEY uk_adjust_idem (idem_key)` 保证同一 `Idempotency-Key` 只对应一笔 `adjust_id`。资金幂等键为 `ADJUST:{adjust_id}`。
+
+### 2.10 `wallet_exception` 与 `wallet_exception_action`
+
+异常队列建表后为空。处理只追加 `wallet_exception_action` 并更新状态，不删除异常行。不提供后台人工登记入口。
+
 ---
 
 ## 3. API
 
 统一响应信封字段：`code`、`message`、`data`、`serverTime`。后台 JSON 字段为驼峰。
 
-`/admin/**` 不走 C 端 Header，也不走内部 Token。除登录外都要求后台 JWT。
+`/admin/**` 与 `/api/admin/**` 不走 C 端 Header，也不走内部 Token。除登录外都要求后台 JWT。
 
 ### 3.1 `POST /admin/auth/login`
 
@@ -210,6 +232,26 @@ JWT 只证明身份。每次请求读取库中最新账号状态、角色状态�
 
 需要后台 JWT 与 `user.restrict`。Body：`userId`、`restrictionType`、`status`、`reason`、`duration`、`remark`。`ACTIVE` 施加，`LIFTED` 解除。原因必填；施加时 `duration` 为正整数秒。成功 `data`：`success=true`、`auditId`。重复提交按状态机收敛。不改钱包余额。
 
+### 3.10 `GET /api/admin/wallet/config`
+
+需要后台 JWT 与 `wallet.config.view`。返回当前值、类型、是否只读、配置版本。
+
+### 3.11 `POST /api/admin/wallet/config`
+
+需要后台 JWT 与 `wallet.config.save`。请求：`configKey`、`value`、`reason`。固定项拒绝。无原因拒绝。成功递增版本并写审计前后值。
+
+### 3.12 `POST /api/admin/wallet/adjust`
+
+需要后台 JWT 与 `wallet.adjust`，以及 Header `Idempotency-Key`。请求：`userId`、`currency`、`action`、`amount`、`reason`；解冻另需 `holdId`。有权限提交即改余额，不做双人复核。改余额走 `WalletFundsService`，禁止直接更新 `wallet_account`。
+
+### 3.13 `GET /api/admin/wallet/exception`
+
+需要后台 JWT 与 `wallet.exception.view`。分页查询空队列或已有异常行。
+
+### 3.14 `POST /api/admin/wallet/exception`
+
+需要后台 JWT 与 `wallet.exception.process`。只记录处理，不改余额。无原因拒绝。不提供登记接口。
+
 ---
 
 ## 4. 认证规则
@@ -217,6 +259,6 @@ JWT 只证明身份。每次请求读取库中最新账号状态、角色状态�
 - 登录方式：密码 + JWT（HS256）。
 - C 端 HMAC Token 不能通过后台鉴权。
 - 内部 `X-Internal-Token` 不能通过后台鉴权。
-- 路径先规范化，再匹配 `/admin` 前缀。
+- 路径先规范化，再匹配 `/admin` 与 `/api/admin` 前缀。
 - 账号停用或角色停用后，已签发 JWT 的下一次请求拒绝。
 - 数据范围不在本轮。

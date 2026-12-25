@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 规范化后的 {@code /admin/**} 除登录外都要求后台 JWT。 */
+/** 规范化后的 {@code /admin/**} 与 {@code /api/admin/**} 除登录外都要求后台 JWT。 */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + AdminAuthFilter.ORDER_OFFSET)
 public class AdminAuthFilter extends OncePerRequestFilter {
@@ -49,8 +49,9 @@ public class AdminAuthFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = RequestPaths.normalize(request.getRequestURI());
-        return !RequestPaths.matchesPrefix(path, RequestPaths.ADMIN_PREFIX)
-                || RequestPaths.ADMIN_LOGIN_PATH.equals(path);
+        boolean adminPath = RequestPaths.matchesPrefix(path, RequestPaths.ADMIN_PREFIX)
+                || RequestPaths.matchesPrefix(path, RequestPaths.API_ADMIN_PREFIX);
+        return !adminPath || RequestPaths.ADMIN_LOGIN_PATH.equals(path);
     }
 
     @Override
@@ -70,8 +71,7 @@ public class AdminAuthFilter extends OncePerRequestFilter {
 
     private static String readBearer(HttpServletRequest request) {
         String header = request.getHeader(AuthHeaders.AUTHORIZATION);
-        if (header == null
-                || !header.regionMatches(0, AuthHeaders.BEARER_PREFIX, 0, AuthHeaders.BEARER_PREFIX.length())) {
+        if (!AuthHeaders.hasBearerPrefix(header)) {
             throw new ApiException(
                     ApiCodes.UNAUTHORIZED, ApiMessages.MISSING_TOKEN.text(), HttpStatus.UNAUTHORIZED.value());
         }

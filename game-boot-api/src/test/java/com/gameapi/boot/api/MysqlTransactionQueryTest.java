@@ -393,6 +393,8 @@ class MysqlTransactionQueryTest {
         applySql(ADMIN_MYSQL, "config_db", Path.of("..", "sql", "mysql", "V2__config.sql"));
         applySql(ADMIN_MYSQL, "config_db", Path.of("..", "sql", "mysql", "V6__admin.sql"));
         applySql(ADMIN_MYSQL, "config_db", Path.of("..", "sql", "mysql", "V7__auth_config.sql"));
+        applySql(ADMIN_MYSQL, "config_db", Path.of("..", "sql", "mysql", "V12__admin_user_permissions.sql"));
+        applySql(ADMIN_MYSQL, "config_db", Path.of("..", "sql", "mysql", "V13__wallet_admin.sql"));
         initWalletShards(WALLET0_MYSQL, 0, 32);
         initWalletShards(WALLET1_MYSQL, 32, 64);
     }

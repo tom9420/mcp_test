@@ -51,5 +51,6 @@
       AND direction = #{direction}
       AND status = #{status}
       AND result_code = #{holdId}
+      AND biz_type = #{bizType}
   </select>
 </mapper>

@@ -12,7 +12,20 @@ public final class AuthHeaders {
     /** 内部 Token 头。 */
     public static final String INTERNAL_TOKEN = "X-Internal-Token";
 
+    /** 调账幂等键头。 */
+    public static final String IDEMPOTENCY_KEY = "Idempotency-Key";
+
     private AuthHeaders() {
         // 禁止实例化。
+    }
+
+    /**
+     * 判断 Authorization 头是否带 Bearer 前缀。
+     *
+     * @param header Authorization 头
+     * @return 带前缀时返回 true
+     */
+    public static boolean hasBearerPrefix(String header) {
+        return header != null && header.regionMatches(0, BEARER_PREFIX, 0, BEARER_PREFIX.length());
     }
 }

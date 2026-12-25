@@ -123,11 +123,13 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
     }
 
     private void assertRelease(WalletFundsCommand command) {
-        if (command.getBizType() != WalletBizType.REDEEM_RELEASE) {
+        if (!command.releaseAction()) {
             return;
         }
         MemoryHold hold = holds.get(command.getHoldId());
-        if (hold == null || hold.userId != command.getUserId()) {
+        if (hold == null
+                || hold.userId != command.getUserId()
+                || !command.expectedHoldType().name().equals(hold.bizType)) {
             throw WalletFundsErrors.holdMissing();
         }
         if (command.getAmountMinor() > hold.remain) {
@@ -193,11 +195,11 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
     private WalletFundsResult recordSuccess(WalletFundsCommand command, WalletSnapshot after) {
         Long ledgerId = command.getAmountMinor() == 0L ? null : ids.getAndIncrement();
         Long holdId = command.getHoldId();
-        if (command.getBizType() == WalletBizType.REDEEM_HOLD) {
+        if (command.holdAction()) {
             holdId = ids.getAndIncrement();
-            holds.put(holdId, new MemoryHold(command.getUserId(), command.getAmountMinor()));
+            holds.put(holdId, new MemoryHold(command.getUserId(), command.getAmountMinor(), command.bizTypeName()));
         }
-        if (command.getBizType() == WalletBizType.REDEEM_RELEASE && command.getAmountMinor() > 0L) {
+        if (command.releaseAction() && command.getAmountMinor() > 0L) {
             holds.get(command.getHoldId()).remain -= command.getAmountMinor();
         }
         MemoryIdem row = new MemoryIdem(
@@ -244,11 +246,12 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
     }
 
     private void recordFreeze(WalletFundsCommand command, Long holdId) {
-        if (command.getBizType() != WalletBizType.REDEEM_HOLD && command.getBizType() != WalletBizType.REDEEM_RELEASE) {
+        if (!freezeBizType(command.getBizType())) {
             return;
         }
         long id = holdId == null ? ids.getAndIncrement() : holdId;
-        if (command.getBizType() == WalletBizType.REDEEM_RELEASE) {
+        if (command.getBizType() == WalletBizType.REDEEM_RELEASE
+                || command.getBizType() == WalletBizType.ADMIN_RELEASE) {
             id = ids.getAndIncrement();
         }
         freezeRows
@@ -263,6 +266,13 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
                         .reason(command.getReason())
                         .createdAt(LocalDateTime.ofInstant(UtcTimes.now(), ZoneOffset.UTC))
                         .build());
+    }
+
+    private static boolean freezeBizType(WalletBizType bizType) {
+        return bizType == WalletBizType.REDEEM_HOLD
+                || bizType == WalletBizType.REDEEM_RELEASE
+                || bizType == WalletBizType.ADMIN_HOLD
+                || bizType == WalletBizType.ADMIN_RELEASE;
     }
 
     private static boolean inWindow(WalletFreezeRowDTO row, WalletFreezeQueryDTO query) {
@@ -345,11 +355,13 @@ public final class InMemoryWalletFundsStore implements WalletFundsStore {
 
     private static final class MemoryHold {
         private final long userId;
+        private final String bizType;
         private long remain;
 
-        private MemoryHold(long userId, long remain) {
+        private MemoryHold(long userId, long remain, String bizType) {
             this.userId = userId;
             this.remain = remain;
+            this.bizType = bizType;
         }
     }
 }

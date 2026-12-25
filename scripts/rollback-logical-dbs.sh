@@ -22,6 +22,7 @@ for shard in $(seq 0 63); do
 done
 
 if mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" -N -e "SHOW DATABASES LIKE 'config_db'" | grep -qx "config_db"; then
+  mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" config_db < "$ROOT/sql/mysql/R13__wallet_admin.sql"
   mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" config_db < "$ROOT/sql/mysql/R12__admin_user_permissions.sql"
   mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" config_db < "$ROOT/sql/mysql/R7__auth_config.sql"
   mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" config_db < "$ROOT/sql/mysql/R6__admin.sql"

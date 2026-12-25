@@ -113,7 +113,8 @@ public final class WalletFundsSupport {
             return command.getHoldId() != null
                     && Long.toString(command.getHoldId()).equals(existing.getResultCode());
         }
-        if (WalletBizType.REDEEM_RELEASE.name().equals(existing.getBizType())) {
+        if (WalletBizType.REDEEM_RELEASE.name().equals(existing.getBizType())
+                || WalletBizType.ADMIN_RELEASE.name().equals(existing.getBizType())) {
             return false;
         }
         return command.getHoldId() == null && Objects.equals(existing.getBizId(), command.getBizId());

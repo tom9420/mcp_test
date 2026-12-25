@@ -221,6 +221,7 @@ class MysqlAuthConfigStoreTest {
         applySql(Path.of("..", "sql", "mysql", "V6__admin.sql"));
         applySql(Path.of("..", "sql", "mysql", "V7__auth_config.sql"));
         applySql(Path.of("..", "sql", "mysql", "V12__admin_user_permissions.sql"));
+        applySql(Path.of("..", "sql", "mysql", "V13__wallet_admin.sql"));
     }
 
     private static void applySql(Path sqlFile) throws Exception {

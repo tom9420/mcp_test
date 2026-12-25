@@ -38,9 +38,17 @@ public final class InMemoryAdminStore implements AdminOperatorStore, AdminRoleSt
             if (roleCode == AdminRoleCode.SUPER_ADMIN) {
                 permissions.add(AdminPermissionCode.PERMISSION_ROLE_SAVE.code());
                 permissions.add(AdminPermissionCode.AUTH_CONFIG_SAVE.code());
+                addWalletAll(permissions);
             }
             if (roleCode == AdminRoleCode.OPERATIONS) {
                 permissions.add(AdminPermissionCode.AUTH_CONFIG_SAVE.code());
+            }
+            if (roleCode == AdminRoleCode.FINANCE) {
+                addWalletAll(permissions);
+            }
+            if (roleCode == AdminRoleCode.READONLY_AUDIT) {
+                permissions.add(AdminPermissionCode.WALLET_CONFIG_VIEW.code());
+                permissions.add(AdminPermissionCode.WALLET_EXCEPTION_VIEW.code());
             }
             addUserPermissions(roleCode, permissions);
             roles.put(
@@ -215,6 +223,14 @@ public final class InMemoryAdminStore implements AdminOperatorStore, AdminRoleSt
             return "";
         }
         return rows.get(rows.size() - 1);
+    }
+
+    private static void addWalletAll(List<String> permissions) {
+        permissions.add(AdminPermissionCode.WALLET_CONFIG_VIEW.code());
+        permissions.add(AdminPermissionCode.WALLET_CONFIG_SAVE.code());
+        permissions.add(AdminPermissionCode.WALLET_ADJUST.code());
+        permissions.add(AdminPermissionCode.WALLET_EXCEPTION_VIEW.code());
+        permissions.add(AdminPermissionCode.WALLET_EXCEPTION_PROCESS.code());
     }
 
     private static void addUserPermissions(AdminRoleCode roleCode, List<String> permissions) {

@@ -352,6 +352,7 @@ class MysqlAdminUserStoreTest {
         applySql(ADMIN_MYSQL, "config_db", Path.of("..", "sql", "mysql", "V6__admin.sql"));
         applySql(ADMIN_MYSQL, "config_db", Path.of("..", "sql", "mysql", "V7__auth_config.sql"));
         applySql(ADMIN_MYSQL, "config_db", Path.of("..", "sql", "mysql", "V12__admin_user_permissions.sql"));
+        applySql(ADMIN_MYSQL, "config_db", Path.of("..", "sql", "mysql", "V13__wallet_admin.sql"));
         executeAsRoot(WALLET0_MYSQL, "CREATE DATABASE IF NOT EXISTS wallet_00");
         executeAsRoot(WALLET1_MYSQL, "CREATE DATABASE IF NOT EXISTS wallet_32");
         executeAsRoot(WALLET0_MYSQL, "GRANT ALL ON wallet_00.* TO 'game'@'%'");

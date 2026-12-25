@@ -1,9 +1,10 @@
 # 钱包与流水领域地图
 
-- 基线：`main` = `47c43b4156790643a69313e4b51847319288653c`，加上本任务后台内部冻结只读查询。
+- 基线：`main` = `cc40a74e165be5c3485e130d9f6086d5aaea48fc`，加上本任务后台钱包配置、调账与异常队列。
 - 逻辑库表以 `sql/mysql/V3__wallet_logical.sql`、`V4__wallet_preference.sql` 为准。`reason` 列在当前 V3 中已存在；已有库可用 `V5__wallet_idempotent_reason.sql` 追加。
 - 当前资金写路径读写 `wallet_account`、`wallet_preference`、`wallet_idempotent`、`wallet_ledger`。只读查询另读 `vendor_tx_order`、`game_settle_order`，游戏名另读 `config_db.game_catalog`。
-- 用户银行卡绑定资料在 `user_db` 的 `user_bank_card` 与 `user_bank_card_replace`，不写入 `wallet_xx`。本任务不改资金表、余额或流水。
+- 用户银行卡绑定资料在 `user_db` 的 `user_bank_card` 与 `user_bank_card_replace`，不写入 `wallet_xx`。
+- 后台钱包配置、调账单、异常队列在 `config_db`，见 `sql/mysql/V13__wallet_admin.sql`。本任务不新建 `wallet_xx` 表。
 
 ---
 
@@ -23,7 +24,7 @@
 
 ### 2.1 `wallet_account`
 
-Locked SC 存在本表 SC 行的 `frozen` 列，没有单独的 hold 余额表。后台内部冻结金额就是当前 SC `frozen` 合计，提现锁定与后续人工冻结加在一起，不拆列。
+Locked SC 存在本表 SC 行的 `frozen` 列，没有单独的 hold 余额表。`REDEEM_HOLD` 与 `ADMIN_HOLD` 共用这一列，但释放按 `biz_type` 隔离：Redeem 释放只认 `REDEEM_HOLD`，人工解冻只认 `ADMIN_HOLD`。后台内部冻结金额就是当前 SC `frozen` 合计，提现锁定与人工冻结加在一起，不拆列。
 
 | 列 | 类型 | 约束 |
 |---|---|---|
@@ -68,7 +69,7 @@ Locked SC 存在本表 SC 行的 `frozen` 列，没有单独的 hold 余额表�
 | `id` | `BIGINT NOT NULL` | 主键。hold 成功后，该 `id` 即对外 `hold_id` |
 | `user_id` | `BIGINT NOT NULL` | |
 | `idem_key` | `VARCHAR(128) NOT NULL` | 幂等键 |
-| `biz_type` | `VARCHAR(32) NOT NULL` | 当前写入 `CREDIT` / `DEBIT` / `REDEEM_HOLD` / `REDEEM_RELEASE` |
+| `biz_type` | `VARCHAR(32) NOT NULL` | 当前写入 `CREDIT` / `DEBIT` / `REDEEM_HOLD` / `REDEEM_RELEASE` / `MANUAL_ADJUST` / `ADMIN_HOLD` / `ADMIN_RELEASE` |
 | `biz_id` | `VARCHAR(64) NOT NULL` | 见第 5 节 `source_id` 与 release 行为 |
 | `currency` | `VARCHAR(16) NOT NULL` | |
 | `amount` | `BIGINT NOT NULL` | 最小单位，允许 0 |
@@ -76,7 +77,7 @@ Locked SC 存在本表 SC 行的 `frozen` 列，没有单独的 hold 余额表�
 | `status` | `TINYINT NOT NULL` | 1 处理中 2 成功 3 失败。当前成功路径先插 1 再更新为 2 |
 | `ledger_id` | `BIGINT NULL` | 非零成功后回填；零元保持空 |
 | `result_code` | `VARCHAR(32) NULL` | 非 release：成功后写 `OK`。release：写入对应 `hold_id` 的十进制字符串 |
-| `reason` | `VARCHAR(64) NULL` | 释放原因。仅 release 写入。PR #5 后的实现列 |
+| `reason` | `VARCHAR(64) NULL` | 释放原因，以及人工调账原因。内部 credit / debit / hold 保持 `NULL`。 |
 | `available_after` | `BIGINT NULL` | 成功后的可用余额，最小单位 |
 | `created_at` | `DATETIME(3) NOT NULL` | |
 | `updated_at` | `DATETIME(3) NOT NULL` | |
@@ -96,10 +97,10 @@ Locked SC 存在本表 SC 行的 `frozen` 列，没有单独的 hold 余额表�
 ```sql
 SELECT COALESCE(SUM(amount), 0)
 FROM wallet_idempotent
-WHERE user_id = ? AND direction = ? AND status = ? AND result_code = ?
+WHERE user_id = ? AND direction = ? AND status = ? AND result_code = ? AND biz_type = ?
 ```
 
-release 行的 `result_code` 保存 `hold_id`，因此该汇总按用户、方向 4、成功状态、hold_id 统计已释放最小单位。
+release 行的 `result_code` 保存 `hold_id`。汇总按用户、方向 4、成功状态、hold_id 与释放业务类型统计，避免把 Redeem 释放计入人工 hold，也避免把人工释放计入 Redeem hold。
 
 ### 2.4 `wallet_ledger`
 
@@ -252,6 +253,17 @@ release 行的 `result_code` 保存 `hold_id`，因此该汇总按用户、方�
 
 `biz_type = REDEEM_RELEASE`，`direction = 4`。release 行的 `biz_id` 写入该幂等行自己的 `id` 字符串，以便同一 hold 多次部分释放时不撞 `(biz_type, biz_id)`。`result_code` 写入 `hold_id`。
 
+内部 hold / release 继续只服务 Redeem，不接收人工冻结。
+
+### 4.3 后台人工调账
+
+`POST /api/admin/wallet/adjust` 由 `game-boot-api` 编排：先在 `config_db` 用 Header `Idempotency-Key` 插入或读出同一 `adjust_id`，再进程内调用 `WalletFundsService`。资金幂等键为 `ADJUST:{adjust_id}`。禁止直接更新 `wallet_account`。
+
+- 加款 / 扣款：`biz_type = MANUAL_ADJUST`，接受 `GC` 与 `SC`。
+- 冻结：只接受 `SC`，`biz_type = ADMIN_HOLD`，`biz_id` 为 `adjust_id` 字符串。hold 记录仍是成功的 `wallet_idempotent` 行。
+- 解冻：只接受 `SC`，必须带对应 `holdId`，`biz_type = ADMIN_RELEASE`。指向 `REDEEM_HOLD` 时拒绝，Redeem Locked SC 不变。
+- 账户不存在 404，不自动开户。扣减或冻结后不得为负。
+
 ---
 
 ## 5. 冻结的业务规则
@@ -279,7 +291,7 @@ release 行的 `result_code` 保存 `hold_id`，因此该汇总按用户、方�
 
 - 允许对同一 `hold_id` 多次释放，只要累计释放额不超过该 hold 原金额。
 - 超额释放返回 409，`RELEASE_EXCEEDS_HOLD`，余额不变。
-- hold 不存在、不属于该用户、类型不是成功的 `REDEEM_HOLD`：404，`HOLD_NOT_FOUND`。
+- hold 不存在、不属于该用户、类型不是成功的对应 hold：404，`HOLD_NOT_FOUND`。Redeem 释放只认 `REDEEM_HOLD`；人工解冻只认 `ADMIN_HOLD`。
 - `reason` 为空拒绝。
 - `idempotency_key` 为空拒绝。
 - 同一释放幂等键重试：若用户、金额、方向、业务类型、hold 身份与首次一致，返回第一次结果，不重复解冻。
@@ -314,10 +326,10 @@ release 行的 `result_code` 保存 `hold_id`，因此该汇总按用户、方�
 |---|---|
 | 请求字段 `source_id` | 仅 credit / debit 接收。必填。 |
 | 表列 `source_id` | 不存在。 |
-| `wallet_idempotent.biz_id` | credit / debit 写入 `source_id`；hold 写入 `redeem_order_id`；release 写入本行 `id`。 |
+| `wallet_idempotent.biz_id` | credit / debit 写入 `source_id`；Redeem hold 写入 `redeem_order_id`；人工加款 / 扣款 / 冻结写入 `adjust_id`；release 与人工解冻写入本行 `id`。 |
 | `wallet_ledger.biz_id` | 与对应幂等单 `biz_id` 相同。因此 credit / debit 的流水可通过 `biz_id` 追溯到 `source_id`。 |
-| 请求字段 `reason` | 仅 release 接收。必填，最长 64。 |
-| `wallet_idempotent.reason` | 仅 release 写入。credit / debit / hold 保持 `NULL`。 |
+| 请求字段 `reason` | 内部 release 与后台调账接收。必填，最长 64。 |
+| `wallet_idempotent.reason` | 内部 release 与人工调账写入。内部 credit / debit / hold 保持 `NULL`。 |
 | `wallet_ledger.reason` | 不存在。流水不能直接读到释放原因，需要用幂等单或 `hold_id` 回查。 |
 
 零元入账测试会断言幂等单 `biz_id` 等于请求里的 `source_id`。部分释放测试会断言幂等单 `reason` 等于请求原因。
@@ -342,7 +354,7 @@ release 行的 `result_code` 保存 `hold_id`，因此该汇总按用户、方�
 | hold 请求带 `idempotency_key` | 不接收。服务端用 `redeem_order_id:hold`。 |
 | release 请求带 `user_id` | 当前必填，用于分片。 |
 | release 用 `redeem_order_id+release` 做幂等键 | 当前要求调用方显式传 `idempotency_key`。 |
-| 独立 hold 表 | 不存在。hold 记录就是 `wallet_idempotent` 中 `biz_type=REDEEM_HOLD` 的成功行。 |
+| 独立 hold 表 | 不存在。hold 记录就是 `wallet_idempotent` 中 `biz_type=REDEEM_HOLD` 或 `ADMIN_HOLD` 的成功行。 |
 | Locked SC 列名 | 账户表列名是 `frozen`，接口字段是 `locked_sc_balance` / 摘要 `lockedScBalance`。后台详情与内部冻结接口在有权限时返回 `internalFreeze`，值为同一列合计。 |
 | `source_id` 独立列 | 未建。credit / debit 复用 `biz_id`。 |
 | `reason` 进流水 | 未建。只在幂等表。 |
