@@ -10,10 +10,18 @@ import org.apache.ibatis.annotations.Mapper;
 public interface WalletFreezeQueryMapper {
 
     /**
-     * 读取时间窗内的冻结与解冻成功记录。
+     * 分页读取时间窗内的冻结与解冻成功记录。
      *
-     * @param query 查询条件
-     * @return 记录
+     * @param query 查询条件，含偏移与条数
+     * @return 当前页记录
      */
     List<WalletFreezeRowDTO> listHoldRelease(WalletFreezeQueryDTO query);
+
+    /**
+     * 统计时间窗内符合过滤条件的冻结与解冻成功记录。
+     *
+     * @param query 查询条件
+     * @return 条数
+     */
+    long countHoldRelease(WalletFreezeQueryDTO query);
 }

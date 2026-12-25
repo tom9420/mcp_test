@@ -159,7 +159,49 @@ class MysqlAdminUserStoreTest {
                 container,
                 "SELECT id, biz_type, biz_id, amount, direction, status, reason, created_at FROM " + db
                         + ".wallet_idempotent WHERE user_id = " + userId
-                        + " AND direction IN (3, 4) AND status = 2 ORDER BY created_at DESC, id DESC");
+                        + " AND direction IN (3, 4) AND status = 2 ORDER BY created_at DESC, id DESC"
+                        + " LIMIT 20 OFFSET 0");
+    }
+
+    @Test
+    void freezeQueryPagesInSql() throws Exception {
+        long userId = createUser("mysql-freeze-page");
+        openWallet(userId);
+        credit(userId, "8.00");
+        hold(userId, "2.00", "redeem-mysql-page-1");
+        hold(userId, "3.00", "redeem-mysql-page-2");
+        String token = adminLogin();
+        mockMvc.perform(adminGet("/admin/user/internal-freeze", token)
+                        .param("userId", Long.toString(userId))
+                        .param("page", "1")
+                        .param("pageSize", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.list.length()").value(1))
+                .andExpect(jsonPath("$.data.list[0].amount").value("3.00"));
+        mockMvc.perform(adminGet("/admin/user/internal-freeze", token)
+                        .param("userId", Long.toString(userId))
+                        .param("page", "2")
+                        .param("pageSize", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.list.length()").value(1))
+                .andExpect(jsonPath("$.data.list[0].amount").value("2.00"));
+        String db = LogicalShard.databaseName(userId);
+        MySQLContainer container = LogicalShard.indexOf(userId) < PRIMARY0_SHARD_END ? WALLET0_MYSQL : WALLET1_MYSQL;
+        assertEquals(
+                1,
+                countRows(
+                        container,
+                        "SELECT id FROM " + db + ".wallet_idempotent WHERE user_id = " + userId
+                                + " AND direction IN (3, 4) AND status = 2 ORDER BY created_at DESC, id DESC"
+                                + " LIMIT 1 OFFSET 1"));
+        assertExplainNotAll(
+                container,
+                "SELECT id, biz_type, biz_id, result_code, amount, direction, reason, created_at FROM " + db
+                        + ".wallet_idempotent WHERE user_id = " + userId
+                        + " AND direction IN (3, 4) AND status = 2 ORDER BY created_at DESC, id DESC"
+                        + " LIMIT 1 OFFSET 1");
     }
 
     private void concurrentFirstWrite(long userId) throws Exception {
@@ -212,7 +254,9 @@ class MysqlAdminUserStoreTest {
                         .header(AuthHeaders.INTERNAL_TOKEN, INTERNAL_TOKEN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"user_id\":" + userId + ",\"currency\":\"SC\",\"amount\":" + amount
-                                + ",\"source_id\":\"src-mysql-admin\",\"idempotency_key\":\"idem-mysql-admin\"}"))
+                                + ",\"source_id\":\"src-mysql-admin-" + userId
+                                + "\",\"idempotency_key\":\"idem-mysql-admin-"
+                                + userId + "\"}"))
                 .andExpect(status().isOk());
     }
 
@@ -249,6 +293,19 @@ class MysqlAdminUserStoreTest {
                 resultSet.next();
                 return resultSet.getInt(1);
             }
+        }
+    }
+
+    private int countRows(MySQLContainer container, String sql) throws SQLException {
+        try (Connection connection = DriverManager.getConnection(
+                        walletUrl(container), container.getUsername(), container.getPassword());
+                Statement statement = connection.createStatement();
+                ResultSet resultSet = statement.executeQuery(sql)) {
+            int rows = 0;
+            while (resultSet.next()) {
+                rows++;
+            }
+            return rows;
         }
     }
 

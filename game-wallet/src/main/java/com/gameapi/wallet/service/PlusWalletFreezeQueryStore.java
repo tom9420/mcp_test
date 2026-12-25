@@ -29,4 +29,14 @@ public final class PlusWalletFreezeQueryStore implements WalletFreezeQueryStore 
             WalletShardContext.clear();
         }
     }
+
+    @Override
+    public long countHoldRelease(WalletFreezeQueryDTO query) {
+        WalletShardContext.setUserId(query.getUserId());
+        try {
+            return freezeQueryMapper.countHoldRelease(query);
+        } finally {
+            WalletShardContext.clear();
+        }
+    }
 }

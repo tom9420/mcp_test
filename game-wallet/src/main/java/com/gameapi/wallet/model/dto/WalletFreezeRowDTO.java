@@ -35,6 +35,9 @@ public class WalletFreezeRowDTO {
     /** 创建时间。 */
     private final LocalDateTime createdAt;
 
+    /** 时间窗内已释放金额，最小单位。 */
+    private final long releasedAmount;
+
     /**
      * 返回 UTC+0 创建时间。
      *

@@ -56,19 +56,22 @@ public final class WalletFreezeQueryService {
      */
     public WalletFreezePageDTO page(WalletFreezePageQueryDTO query) {
         String freeze = currentInternalFreeze(query.getUserId());
-        List<WalletFreezeRowDTO> rows = freezeQueryStore.listHoldRelease(WalletFreezeQueryDTO.builder()
+        String status = WalletFreezeViews.requireStatus(query.getStatus());
+        int offset = (query.getPage() - 1) * query.getPageSize();
+        WalletFreezeQueryDTO storeQuery = WalletFreezeQueryDTO.builder()
                 .userId(query.getUserId())
                 .startAt(query.getStartAt())
                 .endAt(query.getEndAt())
-                .build());
-        List<WalletFreezeItemDTO> items = WalletFreezeViews.toItems(rows, query.getStatus());
-        int page = query.getPage();
-        int pageSize = query.getPageSize();
-        int from = Math.min((page - 1) * pageSize, items.size());
-        int to = Math.min(from + pageSize, items.size());
+                .status(status)
+                .offset(offset)
+                .limit(query.getPageSize())
+                .build();
+        long total = freezeQueryStore.countHoldRelease(storeQuery);
+        List<WalletFreezeRowDTO> rows = freezeQueryStore.listHoldRelease(storeQuery);
+        List<WalletFreezeItemDTO> items = WalletFreezeViews.toItems(rows);
         return WalletFreezePageDTO.builder()
-                .list(List.copyOf(items.subList(from, to)))
-                .total(items.size())
+                .list(items)
+                .total(total)
                 .internalFreeze(freeze)
                 .build();
     }

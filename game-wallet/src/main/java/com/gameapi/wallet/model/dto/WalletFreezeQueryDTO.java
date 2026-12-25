@@ -17,4 +17,13 @@ public class WalletFreezeQueryDTO {
 
     /** 窗口终点，不含。 */
     private final LocalDateTime endAt;
+
+    /** 展示状态过滤，空表示不过滤。 */
+    private final String status;
+
+    /** 偏移量。 */
+    private final int offset;
+
+    /** 读取条数。 */
+    private final int limit;
 }

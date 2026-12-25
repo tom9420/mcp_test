@@ -389,6 +389,7 @@ class MysqlTransactionQueryTest {
     private static void initSchemas() throws Exception {
         applySql(USER_MYSQL, "user_db", Path.of("..", "sql", "mysql", "V1__user.sql"));
         applySql(USER_MYSQL, "user_db", Path.of("..", "sql", "mysql", "V8__user_register_identity.sql"));
+        applySql(USER_MYSQL, "user_db", Path.of("..", "sql", "mysql", "V11__user_restriction.sql"));
         applySql(ADMIN_MYSQL, "config_db", Path.of("..", "sql", "mysql", "V2__config.sql"));
         applySql(ADMIN_MYSQL, "config_db", Path.of("..", "sql", "mysql", "V6__admin.sql"));
         applySql(ADMIN_MYSQL, "config_db", Path.of("..", "sql", "mysql", "V7__auth_config.sql"));

@@ -8,10 +8,18 @@ import java.util.List;
 public interface WalletFreezeQueryStore {
 
     /**
-     * 读取该用户所在分片时间窗内的成功 hold/release。
+     * 分页读取该用户所在分片时间窗内的成功 hold/release。
      *
-     * @param query 查询条件
-     * @return 记录
+     * @param query 查询条件，含偏移与条数
+     * @return 当前页记录
      */
     List<WalletFreezeRowDTO> listHoldRelease(WalletFreezeQueryDTO query);
+
+    /**
+     * 统计该用户所在分片时间窗内符合过滤条件的成功 hold/release。
+     *
+     * @param query 查询条件
+     * @return 条数
+     */
+    long countHoldRelease(WalletFreezeQueryDTO query);
 }

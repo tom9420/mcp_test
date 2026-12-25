@@ -172,6 +172,7 @@ release 行的 `result_code` 保存 `hold_id`，因此该汇总按用户、方�
 - 鉴权：后台 JWT + `internal_freeze.view`
 - 必须带 `userId`。按该用户设置分片上下文后只读该 `wallet_xx.wallet_idempotent`。
 - 明细来自 `direction` 为 3 或 4 且 `status=2` 的记录。当前类型是 `REDEEM_HOLD` / `REDEEM_RELEASE`。
+- 分页在 SQL 层完成：`COUNT` 后 `LIMIT #{limit} OFFSET #{offset}`。禁止先查出时间窗全量再在内存切片。`status` 过滤按 hold 剩余未释放金额解释，同样在 SQL 中完成。
 - `internalFreeze` 只读当前 SC `frozen`，格式化为两位小数。本接口不调用 hold/release。
 
 #### `POST /api/wallet/switch-currency`

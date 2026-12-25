@@ -147,6 +147,23 @@ class AdminUserApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.internalFreeze").value("4.00"))
                 .andExpect(jsonPath("$.data.list[0].bizType").value("REDEEM_HOLD"));
+        hold(userId, "1.00", "redeem-admin-2");
+        mockMvc.perform(adminGet("/admin/user/internal-freeze", adminToken)
+                        .param("userId", Long.toString(userId))
+                        .param("page", "1")
+                        .param("pageSize", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.list.length()").value(1))
+                .andExpect(jsonPath("$.data.list[0].amount").value("1.00"));
+        mockMvc.perform(adminGet("/admin/user/internal-freeze", adminToken)
+                        .param("userId", Long.toString(userId))
+                        .param("page", "2")
+                        .param("pageSize", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.list.length()").value(1))
+                .andExpect(jsonPath("$.data.list[0].amount").value("4.00"));
     }
 
     @Test

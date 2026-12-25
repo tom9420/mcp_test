@@ -204,7 +204,7 @@ JWT 只证明身份。每次请求读取库中最新账号状态、角色状态�
 
 ### 3.8 `GET /admin/user/internal-freeze`
 
-需要后台 JWT 与 `internal_freeze.view`。`userId` 必填。按该用户分片只读 `wallet_idempotent` 中方向为冻结/解冻的成功记录。`internalFreeze` 仍只读当前 SC `frozen` 合计，不拆列。时间窗默认 30 天，最大 90 天。
+需要后台 JWT 与 `internal_freeze.view`。`userId` 必填。按该用户分片只读 `wallet_idempotent` 中方向为冻结/解冻的成功记录。分页走 SQL `LIMIT`/`OFFSET`，不把时间窗全量载入内存再切片。`internalFreeze` 仍只读当前 SC `frozen` 合计，不拆列。时间窗默认 30 天，最大 90 天。
 
 ### 3.9 `POST /admin/user/status/update`
 
