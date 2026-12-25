@@ -1,24 +1,26 @@
 package com.gameapi.wallet.config;
 
 import com.gameapi.shard.config.WalletDataSourceProperties;
-import com.gameapi.wallet.freeze.mapper.WalletFreezeQueryMapper;
 import com.gameapi.wallet.mapper.WalletAccountMapper;
 import com.gameapi.wallet.mapper.WalletPreferenceMapper;
 import com.gameapi.wallet.mapper.WalletSummaryMapper;
+import com.gameapi.wallet.service.EmptyGameCatalogLookup;
+import com.gameapi.wallet.service.GameCatalogLookup;
 import com.gameapi.wallet.service.KycHardCheck;
-import com.gameapi.wallet.service.PlusWalletFreezeQueryStore;
 import com.gameapi.wallet.service.PlusWalletFundsStore;
+import com.gameapi.wallet.service.PlusWalletQueryStore;
 import com.gameapi.wallet.service.PlusWalletStore;
-import com.gameapi.wallet.service.WalletFreezeQueryService;
-import com.gameapi.wallet.service.WalletFreezeQueryStore;
 import com.gameapi.wallet.service.WalletFundsService;
 import com.gameapi.wallet.service.WalletFundsStore;
 import com.gameapi.wallet.service.WalletIdGenerator;
+import com.gameapi.wallet.service.WalletQueryService;
+import com.gameapi.wallet.service.WalletQueryStore;
 import com.gameapi.wallet.service.WalletService;
 import com.gameapi.wallet.service.WalletStore;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -125,29 +127,39 @@ public class WalletModuleConfiguration {
     }
 
     /**
-     * 在钱包主库存在时创建冻结明细存储。
+     * 在钱包主库存在时创建只读查询存储。
      *
-     * @param freezeQueryMapper 冻结查询 Mapper
-     * @return 冻结查询存储
+     * @param summaryMapper 摘要与流水 Mapper
+     * @return 查询存储
      */
     @Bean
     @ConditionalOnProperty(prefix = WalletDataSourceProperties.PRIMARY0_PREFIX, name = "jdbc-url")
-    public WalletFreezeQueryStore walletFreezeQueryStore(WalletFreezeQueryMapper freezeQueryMapper) {
-        return new PlusWalletFreezeQueryStore(freezeQueryMapper);
+    public WalletQueryStore walletQueryStore(WalletSummaryMapper summaryMapper) {
+        return new PlusWalletQueryStore(summaryMapper);
     }
 
     /**
-     * 提供内部冻结只读查询。
+     * 配置库目录查询缺省为空实现，由启动模块在配置库可用时覆盖。
      *
-     * @param walletStore 钱包存储
-     * @param freezeQueryStore 冻结明细存储
-     * @return 冻结查询服务
+     * @return 空目录查询
      */
     @Bean
-    @ConditionalOnBean({WalletStore.class, WalletFreezeQueryStore.class})
-    public WalletFreezeQueryService walletFreezeQueryService(
-            WalletStore walletStore, WalletFreezeQueryStore freezeQueryStore) {
-        return new WalletFreezeQueryService(walletStore, freezeQueryStore);
+    @ConditionalOnMissingBean(GameCatalogLookup.class)
+    public GameCatalogLookup emptyGameCatalogLookup() {
+        return new EmptyGameCatalogLookup();
+    }
+
+    /**
+     * 提供只读查询服务。
+     *
+     * @param walletQueryStore 查询存储
+     * @param catalogLookup 游戏目录
+     * @return 查询服务
+     */
+    @Bean
+    @ConditionalOnBean(WalletQueryStore.class)
+    public WalletQueryService walletQueryService(WalletQueryStore walletQueryStore, GameCatalogLookup catalogLookup) {
+        return new WalletQueryService(walletQueryStore, catalogLookup);
     }
 
     private static long parseWorkerId(String workerId) {

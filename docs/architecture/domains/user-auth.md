@@ -1,6 +1,6 @@
 # 用户与认证领域地图
 
-- 基线：`main` = `6ef8149cf147ff8219a180c4248dc2990f3d17a2`，加上本任务后台用户查询、限制与内部冻结实现。
+- 基线：`main` = `990360a8dd19ce8d5245a9e9eaeeed28b1dc2c7a`，加上本任务后台用户查询、限制与内部冻结实现。
 - 表结构以 `sql/mysql/V1__user.sql`、`sql/mysql/V8__user_register_identity.sql`、`sql/mysql/V9__user_login.sql` 与 `sql/mysql/V11__user_restriction.sql` 为准。
 - 当前 Java 只读写其中一部分表。已建但尚未被业务代码使用的表单独标明。
 
@@ -393,6 +393,16 @@
 - 不读钱包，不返回余额、KYC、VIP、昵称或头像。
 
 缺 Token、非法 Token、过期 Token 返回 401。缺 C 端 Header 返回 400。
+
+### 3.8.1 个人中心交易记录
+
+#### `GET /api/user/transactions`
+
+- 鉴权：C 端 Header + Bearer Token。用户只从 Token 取。KYC 不是查询前置。
+- 第一批 `type`：`REDEEM`、`GAME`、`MANUAL_ADJUSTMENT`。`PURCHASE` 与 `ACTIVITY_REWARD` 返回空列表。
+- `MANUAL_ADJUSTMENT` 在流水尚不能识别调账来源前返回空列表，内部 `CREDIT`/`DEBIT` 不会被标成人工调账。
+- Game 按局聚合，返回局号、下注、中奖、可用余额前后。目录无大类列时 `gameCategory` 为 `null`。
+- 不返回幂等键与内部冻结字段。
 
 ### 3.9 设置或找回邮箱密码
 
