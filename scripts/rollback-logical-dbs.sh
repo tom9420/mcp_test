@@ -22,6 +22,7 @@ for shard in $(seq 0 63); do
 done
 
 if mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" -N -e "SHOW DATABASES LIKE 'config_db'" | grep -qx "config_db"; then
+  mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" config_db < "$ROOT/sql/mysql/R12__admin_user_permissions.sql"
   mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" config_db < "$ROOT/sql/mysql/R7__auth_config.sql"
   mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" config_db < "$ROOT/sql/mysql/R6__admin.sql"
   mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" config_db < "$ROOT/sql/mysql/R2__config.sql"
@@ -29,6 +30,8 @@ if mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" -N -e "SHOW DATABASES LIKE '
 fi
 
 if mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" -N -e "SHOW DATABASES LIKE 'user_db'" | grep -qx "user_db"; then
+  mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" user_db < "$ROOT/sql/mysql/R11__user_restriction.sql"
+  mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" user_db < "$ROOT/sql/mysql/R10__user_bank_card.sql"
   mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" user_db < "$ROOT/sql/mysql/R9__user_login.sql"
   mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" user_db < "$ROOT/sql/mysql/R8__user_register_identity.sql"
   mysql_exec "$MYSQL_USER_HOST" "$MYSQL_USER_PORT" user_db < "$ROOT/sql/mysql/R1__user.sql"

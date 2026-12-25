@@ -13,6 +13,7 @@ import com.gameapi.admin.service.AdminJwtService;
 import com.gameapi.admin.service.AdminOperatorStore;
 import com.gameapi.admin.service.AdminRoleService;
 import com.gameapi.admin.service.AdminRoleStore;
+import com.gameapi.admin.service.AdminUserAuditService;
 import com.gameapi.admin.service.PlusAdminAuditStore;
 import com.gameapi.admin.service.PlusAdminOperatorStore;
 import com.gameapi.admin.service.PlusAdminRoleStore;
@@ -160,6 +161,19 @@ public class AdminModuleConfiguration {
     public AdminRoleService adminRoleService(
             AdminRoleStore roleStore, AdminAuditStore auditStore, AdminAuthService adminAuthService) {
         return new AdminRoleService(roleStore, auditStore, adminAuthService);
+    }
+
+    /**
+     * 提供后台用户权限与审计服务。
+     *
+     * @param adminAuthService 认证服务
+     * @param auditStore 审计存储
+     * @return 用户审计服务
+     */
+    @Bean
+    @ConditionalOnBean({AdminAuthService.class, AdminAuditStore.class})
+    public AdminUserAuditService adminUserAuditService(AdminAuthService adminAuthService, AdminAuditStore auditStore) {
+        return new AdminUserAuditService(adminAuthService, auditStore);
     }
 
     /**

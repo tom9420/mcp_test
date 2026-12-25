@@ -10,6 +10,7 @@ import com.gameapi.user.service.PlusUserStore;
 import com.gameapi.user.service.RegisterService;
 import com.gameapi.user.service.SnowflakeIdGenerator;
 import com.gameapi.user.service.UserAccountService;
+import com.gameapi.user.service.UserLoginRestrictionGuard;
 import com.gameapi.user.service.UserStore;
 import com.gameapi.user.service.VerifyCodeHasher;
 import com.gameapi.user.service.VerifyCodeStore;
@@ -93,13 +94,17 @@ public class UserModuleConfiguration {
      * @param userStore 用户存储
      * @param passwordHasher 密码哈希器
      * @param accessTokenService Token 服务
+     * @param loginRestrictionGuard 登录限制守卫
      * @return 用户账户服务
      */
     @Bean
     @ConditionalOnBean(UserStore.class)
     public UserAccountService userAccountService(
-            UserStore userStore, PasswordHasher passwordHasher, AccessTokenService accessTokenService) {
-        return new UserAccountService(userStore, passwordHasher, accessTokenService);
+            UserStore userStore,
+            PasswordHasher passwordHasher,
+            AccessTokenService accessTokenService,
+            UserLoginRestrictionGuard loginRestrictionGuard) {
+        return new UserAccountService(userStore, passwordHasher, accessTokenService, loginRestrictionGuard);
     }
 
     /**

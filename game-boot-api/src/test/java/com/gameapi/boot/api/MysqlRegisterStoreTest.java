@@ -80,6 +80,7 @@ class MysqlRegisterStoreTest {
     static void registerDatasourceProperties(DynamicPropertyRegistry registry) throws Exception {
         applySql(Path.of("..", "sql", "mysql", "V1__user.sql"));
         applySql(Path.of("..", "sql", "mysql", "V8__user_register_identity.sql"));
+        applySql(Path.of("..", "sql", "mysql", "V11__user_restriction.sql"));
         registry.add("game.user-db.jdbc-url", USER_MYSQL::getJdbcUrl);
         registry.add("game.user-db.username", USER_MYSQL::getUsername);
         registry.add("game.user-db.password", USER_MYSQL::getPassword);

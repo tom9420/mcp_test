@@ -1,6 +1,6 @@
 # 钱包与流水领域地图
 
-- 基线：`main` = `990360a8dd19ce8d5245a9e9eaeeed28b1dc2c7a`，加上本任务注明绑卡资料不在钱包库。
+- 基线：`main` = `47c43b4156790643a69313e4b51847319288653c`，加上本任务后台内部冻结只读查询。
 - 逻辑库表以 `sql/mysql/V3__wallet_logical.sql`、`V4__wallet_preference.sql` 为准。`reason` 列在当前 V3 中已存在；已有库可用 `V5__wallet_idempotent_reason.sql` 追加。
 - 当前资金写路径读写 `wallet_account`、`wallet_preference`、`wallet_idempotent`、`wallet_ledger`。只读查询另读 `vendor_tx_order`、`game_settle_order`，游戏名另读 `config_db.game_catalog`。
 - 用户银行卡绑定资料在 `user_db` 的 `user_bank_card` 与 `user_bank_card_replace`，不写入 `wallet_xx`。本任务不改资金表、余额或流水。
@@ -23,7 +23,7 @@
 
 ### 2.1 `wallet_account`
 
-Locked SC 存在本表 SC 行的 `frozen` 列，没有单独的 hold 余额表。
+Locked SC 存在本表 SC 行的 `frozen` 列，没有单独的 hold 余额表。后台内部冻结金额就是当前 SC `frozen` 合计，提现锁定与后续人工冻结加在一起，不拆列。
 
 | 列 | 类型 | 约束 |
 |---|---|---|
@@ -167,6 +167,14 @@ release 行的 `result_code` 保存 `hold_id`，因此该汇总按用户、方�
 - 不自动开户。账户不存在时当前返回 500，`code = WALLET_SUMMARY_FAILED`，失败响应不带零余额。资金四条接口在账户不存在时才返回 404。
 - `kycStatus` 当前固定返回 `NONE`。KYC 模块未实现。
 - 本接口仍返回 `lockedScBalance`。个人中心 `GET /api/user/profile/summary` 只读可用 GC/SC，不返回锁定 SC。
+
+#### `GET /admin/user/internal-freeze`
+
+- 鉴权：后台 JWT + `internal_freeze.view`
+- 必须带 `userId`。按该用户设置分片上下文后只读该 `wallet_xx.wallet_idempotent`。
+- 明细来自 `direction` 为 3 或 4 且 `status=2` 的记录。当前类型是 `REDEEM_HOLD` / `REDEEM_RELEASE`。
+- 分页在 SQL 层完成：`COUNT` 后 `LIMIT #{limit} OFFSET #{offset}`。禁止先查出时间窗全量再在内存切片。`status` 过滤按 hold 剩余未释放金额解释，同样在 SQL 中完成。
+- `internalFreeze` 只读当前 SC `frozen`，格式化为两位小数。本接口不调用 hold/release。
 
 #### `POST /api/wallet/switch-currency`
 
@@ -335,7 +343,7 @@ release 行的 `result_code` 保存 `hold_id`，因此该汇总按用户、方�
 | release 请求带 `user_id` | 当前必填，用于分片。 |
 | release 用 `redeem_order_id+release` 做幂等键 | 当前要求调用方显式传 `idempotency_key`。 |
 | 独立 hold 表 | 不存在。hold 记录就是 `wallet_idempotent` 中 `biz_type=REDEEM_HOLD` 的成功行。 |
-| Locked SC 列名 | 账户表列名是 `frozen`，接口字段是 `locked_sc_balance` / 摘要 `lockedScBalance`。 |
+| Locked SC 列名 | 账户表列名是 `frozen`，接口字段是 `locked_sc_balance` / 摘要 `lockedScBalance`。后台详情与内部冻结接口在有权限时返回 `internalFreeze`，值为同一列合计。 |
 | `source_id` 独立列 | 未建。credit / debit 复用 `biz_id`。 |
 | `reason` 进流水 | 未建。只在幂等表。 |
 | 无缝钱包 Bet / Payout / Cancel | 未实现。相关表已建但无业务代码。 |

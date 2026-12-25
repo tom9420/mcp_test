@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gameapi.user.admin.mapper.UserAdminQueryMapper">
+  <sql id="accountFilters">
+    <where>
+      <if test="userId != null">
+        AND user_id = #{userId}
+      </if>
+      <if test="email != null">
+        AND email = #{email}
+      </if>
+      <if test="phone != null">
+        AND country_code = #{countryCode} AND phone = #{phone}
+      </if>
+      <if test="status != null">
+        AND status = #{status}
+      </if>
+      <if test="registerMethod != null">
+        AND register_method = #{registerMethod}
+      </if>
+      <if test="boundMethod != null and boundMethod == 'PHONE'">
+        AND phone IS NOT NULL
+      </if>
+      <if test="boundMethod != null and boundMethod == 'EMAIL'">
+        AND email IS NOT NULL
+      </if>
+      <if test="boundMethod != null and boundMethod != 'PHONE' and boundMethod != 'EMAIL'">
+        AND EXISTS (
+          SELECT 1 FROM user_oauth_binding b
+          WHERE b.user_id = user_account.user_id AND b.provider = #{boundMethod}
+        )
+      </if>
+    </where>
+  </sql>
+  <select id="listAccounts" resultType="com.gameapi.user.model.dto.AdminUserAccountRowDTO">
+    SELECT user_id AS userId, register_method AS registerMethod, phone, email, status, created_at AS createdAt
+    FROM user_account
+    <include refid="accountFilters"/>
+    ORDER BY created_at DESC, user_id DESC
+    LIMIT #{offset}, #{pageSize}
+  </select>
+  <select id="countAccounts" resultType="long">
+    SELECT COUNT(user_id)
+    FROM user_account
+    <include refid="accountFilters"/>
+  </select>
+  <select id="listActiveByUserIds" resultType="com.gameapi.user.model.entity.UserRestrictionEntity">
+    SELECT restriction_id AS restrictionId, user_id AS userId, restriction_type AS restrictionType,
+           status, reason, remark, expire_at AS expireAt, operator_id AS operatorId,
+           created_at AS createdAt, updated_at AS updatedAt
+    FROM user_restriction
+    WHERE status = #{statusCode}
+      AND expire_at &gt; #{now}
+      AND user_id IN
+      <foreach collection="userIds" item="userId" open="(" separator="," close=")">
+        #{userId}
+      </foreach>
+  </select>
+  <select id="listOauthByUserIds" resultType="com.gameapi.user.model.entity.UserOauthBindingEntity">
+    SELECT user_id AS userId, provider
+    FROM user_oauth_binding
+    WHERE user_id IN
+    <foreach collection="userIds" item="userId" open="(" separator="," close=")">
+      #{userId}
+    </foreach>
+  </select>
+</mapper>

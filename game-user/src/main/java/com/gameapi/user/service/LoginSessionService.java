@@ -14,6 +14,7 @@ public final class LoginSessionService {
     private final UserLoginAccountStore loginAccountStore;
     private final LoginStore loginStore;
     private final AccessTokenService accessTokenService;
+    private final UserLoginRestrictionGuard loginRestrictionGuard;
 
     /**
      * 构造登录会话服务。
@@ -22,16 +23,19 @@ public final class LoginSessionService {
      * @param loginAccountStore 登录身份存储
      * @param loginStore 登录存储
      * @param accessTokenService Token 服务
+     * @param loginRestrictionGuard 登录限制守卫
      */
     public LoginSessionService(
             UserStore userStore,
             UserLoginAccountStore loginAccountStore,
             LoginStore loginStore,
-            AccessTokenService accessTokenService) {
+            AccessTokenService accessTokenService,
+            UserLoginRestrictionGuard loginRestrictionGuard) {
         this.userStore = userStore;
         this.loginAccountStore = loginAccountStore;
         this.loginStore = loginStore;
         this.accessTokenService = accessTokenService;
+        this.loginRestrictionGuard = loginRestrictionGuard;
     }
 
     /**
@@ -44,6 +48,7 @@ public final class LoginSessionService {
      */
     public LoginResultDTO complete(LoginAccountDTO account, String deviceId, String platform) {
         requireActive(account);
+        loginRestrictionGuard.requireLoginAllowed(account.getUserId());
         loginStore.upsertDevice(DeviceLoginCommandDTO.builder()
                 .userId(account.getUserId())
                 .deviceId(deviceId)

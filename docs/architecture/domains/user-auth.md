@@ -1,7 +1,7 @@
 # 用户与认证领域地图
 
-- 基线：`main` = `990360a8dd19ce8d5245a9e9eaeeed28b1dc2c7a`，加上本任务用户侧银行卡查询、首次绑定与更换申请。
-- 表结构以 `sql/mysql/V1__user.sql`、`sql/mysql/V8__user_register_identity.sql`、`sql/mysql/V9__user_login.sql` 与 `sql/mysql/V10__user_bank_card.sql` 为准。
+- 基线：`main` = `47c43b4156790643a69313e4b51847319288653c`，加上本任务后台用户查询、限制与内部冻结实现。
+- 表结构以 `sql/mysql/V1__user.sql`、`sql/mysql/V8__user_register_identity.sql`、`sql/mysql/V9__user_login.sql`、`sql/mysql/V10__user_bank_card.sql` 与 `sql/mysql/V11__user_restriction.sql` 为准。
 - 当前 Java 只读写其中一部分表。已建但尚未被业务代码使用的表单独标明。
 
 ---
@@ -10,7 +10,7 @@
 
 用户与认证表全部在独立库 `user_db`，不按 `user_id` 拆到 `wallet_xx`。
 
-初始化脚本：`scripts/init-logical-dbs.sh` 对 `user_db` 依次执行 `V1__user.sql`、`V8__user_register_identity.sql`、`V9__user_login.sql` 与 `V10__user_bank_card.sql`。回滚：先 `sql/mysql/R10__user_bank_card.sql`，再 `R9__user_login.sql`，再 `R8__user_register_identity.sql`，再 `R1__user.sql`。Oracle 对照脚本为 `sql/oracle/V3__user_register_identity.sql` / `R3`、`V4__user_login.sql` / `R4` 与 `V5__user_bank_card.sql` / `R5`；运行时仍是 MySQL 8.0。
+初始化脚本：`scripts/init-logical-dbs.sh` 对 `user_db` 依次执行 `V1__user.sql`、`V8__user_register_identity.sql`、`V9__user_login.sql`、`V10__user_bank_card.sql` 与 `V11__user_restriction.sql`。回滚：先 `sql/mysql/R11__user_restriction.sql`，再 `R10__user_bank_card.sql`，再 `R9__user_login.sql`，再 `R8__user_register_identity.sql`，再 `R1__user.sql`。Oracle 对照脚本为 `sql/oracle/V3__user_register_identity.sql` / `R3`、`V4__user_login.sql` / `R4`、`V5__user_bank_card.sql` / `R5` 与 `V6__user_restriction.sql` / `R6`；运行时仍是 MySQL 8.0。
 
 ---
 
@@ -40,8 +40,10 @@
 | `UNIQUE KEY uk_login_name` | `(login_name)` |
 | `UNIQUE KEY uk_country_phone` | `(country_code, phone)` |
 | `UNIQUE KEY uk_email` | `(email)` |
+| `KEY idx_status_created` | `(status, created_at, user_id)` |
+| `KEY idx_register_method_created` | `(register_method, created_at, user_id)` |
 
-内部造数写入 `user_id`、`login_name`、`register_method=INTERNAL`、`status=1`、`created_at`、`updated_at`。手机号、邮箱、国家码、协议版本保持 NULL。公开注册写入规范化身份、协议版本与 `register_ip`，并生成 `u` 加 `user_id` 的内部 `login_name`。空白身份值入库前转 NULL。`AccountStatus` 枚举目前只定义 `NORMAL(1)`。
+内部造数写入 `user_id`、`login_name`、`register_method=INTERNAL`、`status=1`、`created_at`、`updated_at`。手机号、邮箱、国家码、协议版本保持 NULL。公开注册写入规范化身份、协议版本与 `register_ip`，并生成 `u` 加 `user_id` 的内部 `login_name`。空白身份值入库前转 NULL。`AccountStatus` 枚举目前只定义 `NORMAL(1)`。后台列表按 `user_id`、`email`、`country_code+phone`、`status`、`register_method` 精确查询，不做模糊匹配。
 
 ### 2.2 `user_credential`
 
@@ -133,7 +135,32 @@
 
 更新前按主键 `SELECT ... FOR UPDATE`。
 
-### 2.7 `user_refresh_token`
+### 2.7 `user_restriction`
+
+由 `V11__user_restriction.sql` 创建。同一用户同一限制类型只有一行。有效限制 = `status=ACTIVE` 且 `expire_at > UTC+0 now`。LOGIN 限制不改 `user_account.status`。
+
+| 列 | 类型 | 约束 |
+|---|---|---|
+| `restriction_id` | `BIGINT NOT NULL` | 主键 |
+| `user_id` | `BIGINT NOT NULL` | |
+| `restriction_type` | `VARCHAR(16) NOT NULL` | `LOGIN` / `PURCHASE` / `WITHDRAW` / `GAME` / `REWARD` |
+| `status` | `TINYINT NOT NULL` | 1 有效 2 解除 |
+| `reason` | `VARCHAR(255) NOT NULL` | |
+| `remark` | `VARCHAR(255) NULL` | |
+| `expire_at` | `DATETIME(3) NOT NULL` | |
+| `operator_id` | `BIGINT NOT NULL` | |
+| `created_at` | `DATETIME(3) NOT NULL` | |
+| `updated_at` | `DATETIME(3) NOT NULL` | |
+
+| 索引 | 列 |
+|---|---|
+| `PRIMARY KEY` | `(restriction_id)` |
+| `UNIQUE KEY uk_user_type` | `(user_id, restriction_type)` |
+| `KEY idx_user_status_expire` | `(user_id, status, expire_at)` |
+
+首次写入先锁 `user_account`，再 `INSERT IGNORE` 种子行，再按唯一键 `FOR UPDATE`。解除时显式把 `remark` 置 NULL。
+
+### 2.8 `user_refresh_token`
 
 表已由 `V1__user.sql` 创建。当前没有对应 Entity、Mapper 或接口，业务代码不读写此表。现行访问 Token 是无状态 HMAC，不落此表。
 
@@ -154,7 +181,7 @@
 | `KEY idx_user_device` | `(user_id, device_id)` |
 | `KEY idx_expires_at` | `(expires_at)` |
 
-### 2.8 `user_bank_card`
+### 2.9 `user_bank_card`
 
 由 `V10__user_bank_card.sql` 创建。当前 Java 读写此表。单用户一张卡，唯一键是 `user_id`。同一银行账号不加全局唯一。
 
@@ -179,7 +206,7 @@
 
 C 端查询只读展示列与末四位，不解密完整账号。
 
-### 2.9 `user_bank_card_replace`
+### 2.10 `user_bank_card_replace`
 
 由 `V10__user_bank_card.sql` 创建。本任务只插入 `REVIEWING` 行，不实现后台审核结案。
 
@@ -528,6 +555,7 @@ C 端查询只读展示列与末四位，不解密完整账号。
 - 过期判断：当前 UTC 毫秒 `>=` 过期毫秒即视为过期。
 - 校验通过后还要确认 `user_account` 中该用户仍存在；不存在则 401。
 - 当前不检查 `user_account.status` 是否为冻结或注销。
+- 存在有效 `LOGIN` 限制时，登录、内部签发 Token 与后续 C 端 Token 校验都拒绝，返回 `LOGIN_ACCOUNT_DISABLED`。
 - 当前不把 Token 写入 `user_refresh_token`，也没有服务端吊销名单。
 
 ### 4.4 密码
@@ -552,5 +580,5 @@ C 端查询只读展示列与末四位，不解密完整账号。
 |---|---|
 | 完整注册登录 | 手机号与邮箱注册、四种登录、绑定手机号与登录后弹窗、个人中心概要与安全状态、个人中心交易记录、设置或找回邮箱密码、用户侧银行卡查询/首次绑定/更换申请已实现。现有能力还包括内部造数、内部签发 Token、登录态探测、登录注册配置读取、验证码发送与校验。第一批登录后弹窗固定不弹 KYC。后台银行卡审核未实现。 |
 | `user_refresh_token` | 表已建，代码未用。登录成功会写 `user_device`。 |
-| 登录后校验账户冻结/注销 | 登录读取 `user_account.status`，非正常状态返回 `LOGIN_ACCOUNT_DISABLED`。`AccountStatus` 目前只定义 `NORMAL(1)`。 |
+| 登录后校验账户冻结/注销 | 登录读取 `user_account.status`，非正常状态返回 `LOGIN_ACCOUNT_DISABLED`。`AccountStatus` 目前只定义 `NORMAL(1)`。有效 `LOGIN` 限制同样返回该码，但不改 `user_account.status`。 |
 | 内部路径常量时间比较 | 路径已规范化；比较不是常量时间。Token 比较是常量时间。 |

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gameapi.wallet.freeze.mapper.WalletFreezeQueryMapper">
+  <sql id="releasedAmount">
+    COALESCE((
+      SELECT SUM(r.amount)
+      FROM wallet_idempotent r
+      WHERE r.user_id = h.user_id
+        AND r.direction = 4
+        AND r.status = 2
+        AND r.result_code = CAST(h.id AS CHAR)
+        AND r.created_at &gt;= #{startAt}
+        AND r.created_at &lt; #{endAt}
+    ), 0)
+  </sql>
+  <sql id="holdReleaseWhere">
+    WHERE h.user_id = #{userId}
+      AND h.direction IN (3, 4)
+      AND h.status = 2
+      AND h.created_at &gt;= #{startAt}
+      AND h.created_at &lt; #{endAt}
+    <if test="status != null and status == 'LOCKED'">
+      AND h.direction = 3
+      AND h.amount &gt; <include refid="releasedAmount"/>
+    </if>
+    <if test="status != null and status == 'RELEASED'">
+      AND (
+        h.direction = 4
+        OR (h.direction = 3 AND h.amount &lt;= <include refid="releasedAmount"/>)
+      )
+    </if>
+  </sql>
+  <select id="listHoldRelease" resultType="com.gameapi.wallet.model.dto.WalletFreezeRowDTO">
+    SELECT h.id, h.biz_type AS bizType, h.biz_id AS bizId, h.result_code AS resultCode,
+           h.amount, h.direction, h.reason, h.created_at AS createdAt,
+           <include refid="releasedAmount"/> AS releasedAmount
+    FROM wallet_idempotent h
+    <include refid="holdReleaseWhere"/>
+    ORDER BY h.created_at DESC, h.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+  <select id="countHoldRelease" resultType="long">
+    SELECT COUNT(h.id)
+    FROM wallet_idempotent h
+    <include refid="holdReleaseWhere"/>
+  </select>
+</mapper>
