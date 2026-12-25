@@ -2,6 +2,7 @@ package com.gameapi.boot.api.support;
 
 import com.gameapi.admin.service.AdminOperatorStore;
 import com.gameapi.admin.service.AuthConfigStore;
+import com.gameapi.user.service.BankCardStore;
 import com.gameapi.user.service.OauthAuthCodeStore;
 import com.gameapi.user.service.OauthIdentityVerifier;
 import com.gameapi.user.service.PasswordProofStore;
@@ -34,6 +35,18 @@ public class MemoryStoreTestConfiguration {
     @Conditional(MissingUserJdbcCondition.class)
     public InMemoryUserStore memoryUserStore() {
         return new InMemoryUserStore();
+    }
+
+    /**
+     * 提供测试用绑卡存储。
+     *
+     * @return 内存绑卡存储
+     */
+    @Bean
+    @ConditionalOnMissingBean(BankCardStore.class)
+    @Conditional(MissingUserJdbcCondition.class)
+    public InMemoryBankCardStore memoryBankCardStore() {
+        return new InMemoryBankCardStore();
     }
 
     /**

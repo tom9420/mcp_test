@@ -15,7 +15,7 @@ import org.springframework.util.function.ThrowingSupplier;
 @Configuration
 @ConditionalOnProperty(prefix = UserDataSourceProperties.PREFIX, name = "jdbc-url")
 @MapperScan(
-        basePackages = {"com.gameapi.user.mapper", "com.gameapi.user.login.mapper"},
+        basePackages = {"com.gameapi.user.mapper", "com.gameapi.user.login.mapper", "com.gameapi.user.bank.mapper"},
         sqlSessionFactoryRef = "userSqlSessionFactory")
 public class UserMybatisConfiguration {
 
